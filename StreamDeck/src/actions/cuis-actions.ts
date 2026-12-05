@@ -14,6 +14,7 @@ import { QuitWithoutSavingAction } from "./quit-without-saving";
 import { SaveImageAction } from "./save-image";
 import { SaveImageAndQuitAction } from "./save-image-and-quit";
 import { SaveImageAsAction } from "./save-image-as";
+import { SendMessageAction } from "./send-message";
 import { SetCodeAuthorAction } from "./set-code-author";
 import { TestRunnerAction } from "./test-runner";
 import { TextEditorAction } from "./text-editor";
@@ -45,6 +46,7 @@ export class CuisActions {
       new SaveImageAndQuitAction(this.cuis),
       new QuitWithoutSavingAction(this.cuis),
       new EvaluateAction(this.cuis),
+      new SendMessageAction(this.cuis),
     ].forEach(closure);
   }
 }

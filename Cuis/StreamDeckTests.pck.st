@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8340] on 20 November 2026 at 6:01:10 pm'!
+'From Cuis7.9 [latest update: #8340] on 5 December 2026 at 8:04:06 pm'!
 'Description '!
 !provides: 'StreamDeckTests' '0.1.1'!
 !requires: 'StreamDeck' '0.1.1' '0.*.*'!
@@ -37,13 +37,13 @@ Tests StreamDeckServer and StreamDeckSettingsFile with no contact with the outsi
 
 Requests go through a StreamDeckOfflineWebServer, settings files live in a StreamDeckInMemoryFolder, and the code sent by the Stream Deck is evaluated by a StreamDeckInstantUserInterfaceProcess, except where evaluating in the user interface process is what is being tested.!
 
-!StreamDeckServerIntegrationTest methodsFor: 'running' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+!StreamDeckServerIntegrationTest methodsFor: 'running' stamp: 'CAP 6/Dec/2026, 4:28:57 am (UTC)'!
 setUp
 
 	temporaryHomeFolder := (DirectoryEntry userBaseDirectory / 'StreamDeckServerIntegrationTest') assureExistence.
 	webServer := WebServer new! !
 
-!StreamDeckServerIntegrationTest methodsFor: 'running' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+!StreamDeckServerIntegrationTest methodsFor: 'running' stamp: 'CAP 6/Dec/2026, 4:28:57 am (UTC)'!
 tearDown
 
 	webServer destroy.
@@ -59,22 +59,41 @@ testMissingSettingsFileIsCreatedOnDiskReadableOnlyByItsOwner
 
 	self assert: ((FileIOAccessor default fileMode: settingsFile pathName) printStringBase: 8) equals: '100600'! !
 
+!StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 6/Dec/2026, 4:28:33 am (UTC)'!
+testRestartedServerAcceptsTheTokenItsSettingsFileHasWhenRestarted
+
+	| streamDeckServer |
+
+	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":0,"token":"file-secret"}'.
+	streamDeckServer := (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder) serverOnInterface: #[127 0 0 1] servingWith: webServer.
+	streamDeckServer start.
+	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":0,"token":"new-secret"}'.
+
+	streamDeckServer restartWith: (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder).
+
+	self assert: (self contentOfPosting: '3 + 4' to: webServer authorizedWith: 'new-secret') equals: '7'! !
+
+!StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:24:32 pm (UTC)'!
+testRestartedServerStillEvaluatesCodeUsingAVariableRegisteredBeforeTheRestart
+
+	| streamDeckServer |
+
+	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":0,"token":"file-secret"}'.
+	streamDeckServer := (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder) serverOnInterface: #[127 0 0 1] servingWith: webServer.
+	streamDeckServer start.
+	StreamDeckServer serving: streamDeckServer during: [ 3 sendToStreamDeckAs: #three ].
+
+	streamDeckServer restartWith: (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder).
+
+	self assert: (self contentOfPosting: 'three' to: webServer authorizedWith: 'file-secret') equals: '3'! !
+
 !StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:53:21 pm (UTC)'!
 testServerCreatedFromASettingsFileOnDiskEvaluatesCodeSentByStreamDeckOverTheNetwork
-
-	| response |
 
 	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":0,"token":"file-secret"}'.
 	((StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder) serverOnInterface: #[127 0 0 1] servingWith: webServer) start.
 
-	response := WebClient httpDo: [ :client |
-		client
-			httpPost: 'http://127.0.0.1:', webServer listenerSocket localPort printString, '/evaluations'
-			content: '3 + 4' asUtf8Bytes
-			type: 'text/plain;charset=UTF-8'
-			do: [ :request | request headerAt: 'Authorization' put: 'Bearer file-secret' ] ].
-
-	self assert: response content equals: '7'! !
+	self assert: (self contentOfPosting: '3 + 4' to: webServer authorizedWith: 'file-secret') equals: '7'! !
 
 !StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:48:43 pm (UTC)'!
 testServerCreatedFromASettingsFileOnDiskListensOnlyOnTheGivenInterface
@@ -99,6 +118,21 @@ testStoppedServerNoLongerAcceptsConnections
 
 	self assert: (self outcomeOfPostingTo: port) equals: 'refused'! !
 
+!StreamDeckServerIntegrationTest methodsFor: 'requesting' stamp: 'CAP 6/Dec/2026, 2:44:48 am (UTC)'!
+contentOfPosting: aSourceCode to: aWebServer authorizedWith: aToken
+
+	^self contentOfPosting: aSourceCode toPort: aWebServer listenerSocket localPort authorizedWith: aToken! !
+
+!StreamDeckServerIntegrationTest methodsFor: 'requesting' stamp: 'CAP 6/Dec/2026, 2:44:48 am (UTC)'!
+contentOfPosting: aSourceCode toPort: aPortNumber authorizedWith: aToken
+
+	^(WebClient httpDo: [ :client |
+		client
+			httpPost: 'http://127.0.0.1:', aPortNumber printString, '/evaluations'
+			content: aSourceCode asUtf8Bytes
+			type: 'text/plain;charset=UTF-8'
+			do: [ :request | request headerAt: 'Authorization' put: 'Bearer ', aToken ] ]) content! !
+
 !StreamDeckServerIntegrationTest methodsFor: 'requesting' stamp: 'CAP 11/Oct/2026, 9:19:51 pm (UTC)'!
 outcomeOfPostingTo: aPortNumber
 
@@ -118,10 +152,25 @@ setUp
 		servingWith: offlineWebServer.
 	streamDeckServer start! !
 
-!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 11/Oct/2026, 5:32:25 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 11/Dec/2026, 6:24:38 pm (UTC)'!
+performTest
+
+	"Objects sent to Stream Deck while the test runs reach the server of the test."
+
+	StreamDeckServer serving: streamDeckServer during: [ super performTest ]! !
+
+!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 4/Dec/2026, 10:36:13 pm (UTC)'!
 tearDown
 
-	Smalltalk removeKey: #StreamDeckProbe ifAbsent: []! !
+	Smalltalk removeKey: #StreamDeckProbe ifAbsent: [].
+	Undeclared removeKey: #StreamDeckProbe ifAbsent: []! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:24:32 pm (UTC)'!
+testCodeSentByStreamDeckCanUseAnObjectAddedToStreamDeckByTheNameItWasAddedAs
+
+	3 sendToStreamDeckAs: #three.
+
+	self assert: (self responseToEvaluating: 'three + 4') content equals: '7'! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:53:21 pm (UTC)'!
 testCodeSentByStreamDeckIsEvaluatedAndItsResultIsAnswered
@@ -166,6 +215,31 @@ testCodeSentByStreamDeckWithAWrongTokenIsRejectedWithoutBeingEvaluated
 	self assert: (self responseToEvaluating: 'Smalltalk at: #StreamDeckProbe put: true' authenticatingWith: 'wrong') code equals: 401.
 	self assert: (self responseToEvaluating: 'Smalltalk includesKey: #StreamDeckProbe') content equals: 'false'! !
 
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 1:31:46 am (UTC)'!
+testCodeThatAssignsAnUnregisteredCapitalizedNameDoesNotRegisterIt
+
+	self responseToEvaluating: 'StreamDeckProbe := 5'.
+
+	self assert: (self responseToEvaluating: 'StreamDeckProbe') content equals: 'nil'! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 4/Dec/2026, 10:37:35 pm (UTC)'!
+testCodeThatAssignsAnUnregisteredLowercaseNameRegistersIt
+
+	| anotherWebServer |
+
+	anotherWebServer := StreamDeckOfflineWebServer withoutServices.
+	(StreamDeckServer
+		atPort: 9998
+		onInterface: #[127 0 0 1]
+		authenticatingWith: 'secret'
+		evaluatingIn: StreamDeckInstantUserInterfaceProcess new
+		servingWith: anotherWebServer) start.
+
+	self responseToEvaluating: 'five := 5'.
+
+	self assert: (self responseToEvaluating: 'five + 1') content equals: '6'.
+	self assert: (anotherWebServer post: 'five' to: '/evaluations' authorization: 'Bearer secret') content equals: 'nil'! !
+
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:01:42 pm (UTC)'!
 testEachMissingSettingsFileIsCreatedWithItsOwnToken
 
@@ -191,6 +265,14 @@ testErrorDescriptionIsAnsweredAsUtf8
 	response := self responseToEvaluating: 'self error: ''Costo: 5 €'''.
 
 	self assert: response content asByteArray equals: 'Error: Costo: 5 €' asUtf8Bytes! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:24:24 pm (UTC)'!
+testRegisteringAnExistingVariableReplacesItsObject
+
+	3 sendToStreamDeckAs: #number.
+	10 sendToStreamDeckAs: #number.
+
+	self assert: (self responseToEvaluating: 'number + 4') content equals: '14'! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:54:51 pm (UTC)'!
 testServerCreatedFromAMissingSettingsFileListensOnTheDefaultPortAndNobodyElseCanReadItsToken

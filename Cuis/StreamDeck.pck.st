@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8340] on 20 November 2026 at 6:01:10 pm'!
+'From Cuis7.9 [latest update: #8340] on 5 December 2026 at 8:04:06 pm'!
 'Description '!
 !provides: 'StreamDeck' '0.1.1'!
 !requires: 'Identities-UUID' '1.11.0' '1.*.*'!
@@ -8,9 +8,19 @@
 SystemOrganization addCategory: #'StreamDeck-Server'!
 
 
+!classDefinition: #StreamDeckParser category: #'StreamDeck-Server'!
+Parser subclass: #StreamDeckParser
+	instanceVariableNames: 'variables'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeck-Server'!
+!classDefinition: 'StreamDeckParser class' category: #'StreamDeck-Server'!
+StreamDeckParser class
+	instanceVariableNames: ''!
+
 !classDefinition: #StreamDeckServer category: #'StreamDeck-Server'!
 Object subclass: #StreamDeckServer
-	instanceVariableNames: 'portNumber interfaceAddress token evaluationProcess webServer'
+	instanceVariableNames: 'portNumber interfaceAddress token evaluationProcess webServer variables'
 	classVariableNames: 'ThisServer'
 	poolDictionaries: ''
 	category: 'StreamDeck-Server'!
@@ -58,21 +68,52 @@ Evaluates closures in the user interface process, once it is in a safe state.
 
 That is where the code sent by the Stream Deck runs: windows open and dialogs ask as they would from a Workspace.!
 
-!StreamDeckServer methodsFor: 'initialization' stamp: 'CAP 12/Oct/2026, 12:11:08 am (UTC)'!
+!StreamDeckParser methodsFor: 'initialization' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
+initializeResolvingVariablesIn: aDictionary
+
+	variables := aDictionary! !
+
+!StreamDeckParser methodsFor: 'error correction' stamp: 'CAP 5/Dec/2026, 8:42:54 pm (UTC)'!
+correctVariable: proposedVariable interval: aSpot
+
+	proposedVariable first isLowercase ifTrue: [ variables at: proposedVariable ifAbsentPut: [ nil ] ].
+
+	^(variables bindingOf: proposedVariable)
+		ifNil: [ super correctVariable: proposedVariable interval: aSpot ]
+		ifNotNil: [ :binding | encoder global: binding name: proposedVariable ]! !
+
+!StreamDeckParser class methodsFor: 'instance creation' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
+resolvingVariablesIn: aDictionary
+
+	^self new initializeResolvingVariablesIn: aDictionary! !
+
+!StreamDeckServer methodsFor: 'initialization' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
 initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith: aToken evaluatingIn: aProcess servingWith: aWebServer
 
 	portNumber := aPortNumber.
 	interfaceAddress := anInterfaceAddress.
 	token := aToken.
 	evaluationProcess := aProcess.
-	webServer := aWebServer! !
+	webServer := aWebServer.
+	variables := Dictionary new! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'unknown 14/Oct/2026, 1:16:29 pm (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 4/Dec/2026, 10:18:48 pm (UTC)'!
+evaluate: aSourceCode
+
+	^Compiler new
+		parser: (StreamDeckParser resolvingVariablesIn: variables);
+		evaluate: aSourceCode
+		in: nil
+		to: nil
+		notifying: nil
+		ifFail: [ nil ]! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 4/Dec/2026, 10:18:48 pm (UTC)'!
 evaluateCodeFromRequest: aWebRequest
 
 	^ evaluationProcess do: [
 		[ aWebRequest send200Response:
-			(Compiler evaluate: (UnicodeString fromUtf8Bytes: aWebRequest content asByteArray)) printString ]
+			(self evaluate: (UnicodeString fromUtf8Bytes: aWebRequest content asByteArray)) printString ]
 			on: Error
 			do: [ :error |
 				self respondTo: aWebRequest withCode: 500 andContent: error description asUtf8Bytes ] ]! !
@@ -99,6 +140,11 @@ respondTo: aWebRequest withCode: aResponseCode andContent: aResponseContent
 		type: 'text/plain; charset=utf-8'
 		close: false! !
 
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:28:42 am (UTC)'!
+restartWith: aSettingsFile
+
+	aSettingsFile settingsDo: [ :aPortNumber :aToken | token := aToken ]! !
+
 !StreamDeckServer methodsFor: 'serving' stamp: 'unknown 14/Oct/2026, 1:10:47 pm (UTC)'!
 start
 
@@ -112,6 +158,11 @@ start
 stop
 
 	webServer destroy ! !
+
+!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
+at: aName put: anObject
+
+	variables at: aName put: anObject! !
 
 !StreamDeckServer class methodsFor: 'instance creation' stamp: 'CAP 12/Oct/2026, 12:11:08 am (UTC)'!
 atPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith: aToken evaluatingIn: aProcess servingWith: aWebServer
@@ -146,11 +197,18 @@ unload
 
 	self stopThisServer! !
 
-!StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 13/Oct/2026, 8:21:06 pm (UTC)'!
+!StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 6/Dec/2026, 4:28:33 am (UTC)'!
 restartThisServer
 
-	self stopThisServer.
-	self startThisServer! !
+	"The settings file is read again, so a token the Stream Deck plugin regenerated is taken. The variables of the server are kept."
+
+	Socket initializeNetwork.
+	ThisServer restartWith: self settingsFile! !
+
+!StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 6/Dec/2026, 12:13:23 am (UTC)'!
+settingsFile
+
+	^StreamDeckSettingsFile inHomeFolder: '~' asDirectoryEntry! !
 
 !StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 13/Oct/2026, 8:21:06 pm (UTC)'!
 shutDown: isQuitting
@@ -159,15 +217,13 @@ shutDown: isQuitting
 
 	isQuitting ifTrue: [ self stopThisServer ]! !
 
-!StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 13/Oct/2026, 7:54:28 pm (UTC)'!
+!StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 6/Dec/2026, 12:13:23 am (UTC)'!
 startThisServer
 
 	"The settings file is read on every start, so a token the Stream Deck plugin regenerated is taken."
 
 	Socket initializeNetwork.
-	ThisServer := (StreamDeckSettingsFile inHomeFolder: '~' asDirectoryEntry)
-		serverOnInterface: #[127 0 0 1]
-		servingWith: WebServer new.
+	ThisServer := self settingsFile serverOnInterface: #[127 0 0 1] servingWith: WebServer new.
 	ThisServer start! !
 
 !StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 13/Oct/2026, 8:21:06 pm (UTC)'!
@@ -183,19 +239,43 @@ stopThisServer
 
 	ThisServer stop! !
 
-!StreamDeckSettingsFile methodsFor: 'serving' stamp: 'CAP 12/Oct/2026, 12:11:09 am (UTC)'!
+!StreamDeckServer class methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 11:02:59 pm (UTC)'!
+at: aName put: anObject
+
+	ThisServer at: aName put: anObject! !
+
+!StreamDeckServer class methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 11:04:06 pm (UTC)'!
+serving: aServer during: aClosure
+
+	"Lets aServer be the one of this image while aClosure runs, and puts back the one that was."
+
+	| runningServer |
+
+	runningServer := ThisServer.
+	ThisServer := aServer.
+	aClosure ensure: [ ThisServer := runningServer ]! !
+
+!StreamDeckSettingsFile methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 12:13:13 am (UTC)'!
 serverOnInterface: anInterfaceAddress servingWith: aWebServer
+
+	^self settingsDo: [ :aPortNumber :aToken |
+		StreamDeckServer
+			atPort: aPortNumber
+			onInterface: anInterfaceAddress
+			authenticatingWith: aToken
+			servingWith: aWebServer ]! !
+
+!StreamDeckSettingsFile methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 12:13:13 am (UTC)'!
+settingsDo: aClosure
+
+	"aClosure receives the port and the token, in that order."
 
 	| settings |
 
 	file exists ifFalse: [ self storeANewToken ].
 	settings := Json readFrom: file fileContents readStream.
 
-	^StreamDeckServer
-		atPort: (settings at: 'port')
-		onInterface: anInterfaceAddress
-		authenticatingWith: (settings at: 'token')
-		servingWith: aWebServer! !
+	^aClosure value: (settings at: 'port') value: (settings at: 'token')! !
 
 !StreamDeckSettingsFile methodsFor: 'initialization' stamp: 'CAP 11/Oct/2026, 3:17:33 am (UTC)'!
 initializeStoredIn: aFile
@@ -220,6 +300,11 @@ inHomeFolder: aHomeFolder
 do: aClosure
 
 	UISupervisor whenUIinSafeState: aClosure! !
+
+!Object methodsFor: '*StreamDeck' stamp: 'CAP 5/Dec/2026, 11:02:54 pm (UTC)'!
+sendToStreamDeckAs: aSymbol
+
+	StreamDeckServer at: aSymbol put: self! !
 
 !FileEntry methodsFor: '*StreamDeck' stamp: 'CAP 12/Oct/2026, 12:11:11 am (UTC)'!
 beReadableOnlyByOwner

@@ -269,6 +269,21 @@
           "Image": "images/actions/evaluate"
         }
       ]
+    },
+    {
+      "Name": "Send Message",
+      "UUID": "studio.wenoa.cuis.send-message",
+      "Icon": "images/actions/evaluate",
+      "Tooltip": "Sends a message to a Cuis variable",
+      "PropertyInspectorPath": "ui/send-message.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/actions/evaluate"
+        }
+      ]
     }
   ],
   "Category": "Cuis Smalltalk",
