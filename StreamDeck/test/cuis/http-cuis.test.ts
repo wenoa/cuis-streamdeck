@@ -15,6 +15,15 @@ describe("HttpCuis", () => {
     expect(key.lastFeedback()).toBe("alert");
   });
 
+  it("pressing a key shows an alert when Cuis answers with a failure", async () => {
+    const key = new FakeKeyAction();
+    const workspace = new WorkspaceAction(new HttpCuis(2847, "secret", FakeHttp.answering(500)));
+
+    await workspace.onKeyDown(key.pressed());
+
+    expect(key.lastFeedback()).toBe("alert");
+  });
+
   it("pressing a key doesn't show an alert when Cuis answers", async () => {
     const key = new FakeKeyAction();
     const workspace = new WorkspaceAction(new HttpCuis(2847, "secret", new FakeHttp()));

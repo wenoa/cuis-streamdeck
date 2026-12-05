@@ -13,6 +13,9 @@ export class HttpCuis implements Cuis {
         body: source,
         headers: { Authorization: `Bearer ${this.token}` },
       })
-      .then(() => new SuccessfulEvaluation(), () => new FailedEvaluation());
+      .then(
+        response => response.ok ? new SuccessfulEvaluation() : new FailedEvaluation(),
+        () => new FailedEvaluation(),
+      );
   }
 }
