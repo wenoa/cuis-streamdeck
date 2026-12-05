@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8340] on 5 December 2026 at 8:04:06 pm'!
+'From Cuis7.9 [latest update: #8340] on 9 December 2026 at 6:16:26 pm'!
 'Description '!
 !provides: 'StreamDeck' '0.1.1'!
 !requires: 'Identities-UUID' '1.11.0' '1.*.*'!
@@ -97,6 +97,33 @@ initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith
 	webServer := aWebServer.
 	variables := Dictionary new! !
 
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 9/Dec/2026, 7:47:24 pm (UTC)'!
+answer: aWebRequest evaluating: aSourceCode
+
+	"A failure opens the debugger, and the request is answered once it is resolved: with the result if it proceeds, with the failure if it is abandoned. A syntax error has nothing to fix in the image, so it is answered right away."
+
+	| failure |
+
+	[ [ [ self answer: aWebRequest with: (self evaluate: aSourceCode) ]
+			on: SyntaxErrorNotification
+			do: [ :error | self answer: aWebRequest failingWith: error ] ]
+		on: Error, Halt, Warning
+		do: [ :error |
+			failure := error.
+			error pass ] ]
+			ifCurtailed: [ self answer: aWebRequest failingWith: failure ]! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 9/Dec/2026, 7:53:03 pm (UTC)'!
+answer: aWebRequest failingWith: anError
+
+	self whileTheStreamDeckWaits: [
+		self respondTo: aWebRequest withCode: 500 andContent: anError description asUtf8Bytes ]! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 9/Dec/2026, 7:53:08 pm (UTC)'!
+answer: aWebRequest with: aResult
+
+	self whileTheStreamDeckWaits: [ aWebRequest send200Response: aResult printString ]! !
+
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 4/Dec/2026, 10:18:48 pm (UTC)'!
 evaluate: aSourceCode
 
@@ -108,15 +135,16 @@ evaluate: aSourceCode
 		notifying: nil
 		ifFail: [ nil ]! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 4/Dec/2026, 10:18:48 pm (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 9/Dec/2026, 8:49:48 pm (UTC)'!
 evaluateCodeFromRequest: aWebRequest
 
-	^ evaluationProcess do: [
-		[ aWebRequest send200Response:
-			(self evaluate: (UnicodeString fromUtf8Bytes: aWebRequest content asByteArray)) printString ]
-			on: Error
-			do: [ :error |
-				self respondTo: aWebRequest withCode: 500 andContent: error description asUtf8Bytes ] ]! !
+	"The code is read before the user interface gets to it: once this action returns, WebServer goes back to reading the connection."
+
+	| sourceCode |
+
+	sourceCode := UnicodeString fromUtf8Bytes: aWebRequest content asByteArray.
+
+	^ evaluationProcess do: [ self answer: aWebRequest evaluating: sourceCode ]! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'unknown 14/Oct/2026, 1:16:29 pm (UTC)'!
 handleCodeEvaluationRequest: aWebRequest
@@ -158,6 +186,15 @@ start
 stop
 
 	webServer destroy ! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 9/Dec/2026, 8:49:40 pm (UTC)'!
+whileTheStreamDeckWaits: anAnsweringClosure
+
+	"If the Stream Deck stopped waiting and closed the connection, there is nobody to answer."
+
+	anAnsweringClosure
+		on: SocketPrimitiveFailed
+		do: [ :closedConnection | closedConnection return: nil ]! !
 
 !StreamDeckServer methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
 at: aName put: anObject

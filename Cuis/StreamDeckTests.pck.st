@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8340] on 5 December 2026 at 8:04:06 pm'!
+'From Cuis7.9 [latest update: #8340] on 9 December 2026 at 6:16:26 pm'!
 'Description '!
 !provides: 'StreamDeckTests' '0.1.1'!
 !requires: 'StreamDeck' '0.1.1' '0.*.*'!
@@ -18,7 +18,7 @@ StreamDeckServerIntegrationTest class
 
 !classDefinition: #StreamDeckServerTest category: #StreamDeckTests!
 TestCase subclass: #StreamDeckServerTest
-	instanceVariableNames: 'offlineWebServer streamDeckServer'
+	instanceVariableNames: 'offlineWebServer streamDeckServer userInterfaceProcess'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'StreamDeckTests'!
@@ -140,15 +140,21 @@ outcomeOfPostingTo: aPortNumber
 		on: ConnectionRefused
 		do: [ :error | 'refused' ]! !
 
-!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 12/Oct/2026, 12:10:17 am (UTC)'!
+!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 9/Dec/2026, 9:16:22 pm (UTC)'!
 setUp
 
 	offlineWebServer := StreamDeckOfflineWebServer withoutServices.
+	self startServerEvaluatingIn: StreamDeckInstantUserInterfaceProcess abandoningDebuggers! !
+
+!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 9/Dec/2026, 9:16:22 pm (UTC)'!
+startServerEvaluatingIn: aUserInterfaceProcess
+
+	userInterfaceProcess := aUserInterfaceProcess.
 	streamDeckServer := StreamDeckServer
 		atPort: 9999
 		onInterface: #[127 0 0 1]
 		authenticatingWith: 'secret'
-		evaluatingIn: StreamDeckInstantUserInterfaceProcess new
+		evaluatingIn: userInterfaceProcess
 		servingWith: offlineWebServer.
 	streamDeckServer start! !
 
@@ -197,8 +203,8 @@ testCodeSentByStreamDeckIsReadAsUtf8
 
 	self assert: (self responseToEvaluating: '''€'' size') content equals: '1'! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:53:21 pm (UTC)'!
-testCodeSentByStreamDeckThatFailsIsAnsweredWithItsErrorDescription
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 9:01:43 pm (UTC)'!
+testCodeSentByStreamDeckThatFailsIsAnsweredWithItsErrorDescriptionWhenItsDebuggerIsAbandoned
 
 	| responseToADivisionByZero responseToAnUnknownMessage |
 
@@ -208,6 +214,78 @@ testCodeSentByStreamDeckThatFailsIsAnsweredWithItsErrorDescription
 	self assert: responseToADivisionByZero code equals: 500.
 	self assert: responseToADivisionByZero content equals: 'ZeroDivide'.
 	self assert: responseToAnUnknownMessage content equals: 'MessageNotUnderstood: UndefinedObject>>foo'! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 9/Dec/2026, 9:16:22 pm (UTC)'!
+testCodeSentByStreamDeckThatFailsIsAnsweredWithItsResultWhenProceededInItsDebugger
+
+	| response |
+
+	self startServerEvaluatingIn: (StreamDeckInstantUserInterfaceProcess proceedingInDebuggersWith: 7).
+
+	response := self responseToEvaluating: '3 / 0'.
+
+	self assert: response code equals: 200.
+	self assert: response content equals: '7'! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 9/Dec/2026, 7:46:34 pm (UTC)'!
+testCodeSentByStreamDeckThatFailsOpensNoOtherDebuggerWhenItsDebuggerIsAbandonedAfterStreamDeckClosedTheConnection
+
+	offlineWebServer
+		postClosingTheConnectionBeforeTheAnswer: '3 / 0'
+		to: '/evaluations'
+		authorization: 'Bearer secret'.
+
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #('ZeroDivide')! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 9/Dec/2026, 9:16:22 pm (UTC)'!
+testCodeSentByStreamDeckThatFailsOpensNoOtherDebuggerWhenProceededInItsDebuggerAfterStreamDeckClosedTheConnection
+
+	self startServerEvaluatingIn: (StreamDeckInstantUserInterfaceProcess proceedingInDebuggersWith: 7).
+
+	offlineWebServer
+		postClosingTheConnectionBeforeTheAnswer: '3 / 0'
+		to: '/evaluations'
+		authorization: 'Bearer secret'.
+
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #('ZeroDivide')! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 10:18:54 pm (UTC)'!
+testCodeSentByStreamDeckThatFailsOpensTheDebugger
+
+	self responseToEvaluating: '3 / 0'.
+
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #('ZeroDivide')! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 10:16:45 pm (UTC)'!
+testCodeSentByStreamDeckThatHaltsIsAnsweredWithAnErrorDescribingTheHaltWhenItsDebuggerIsAbandoned
+
+	| response |
+
+	response := self responseToEvaluating: '1 halt'.
+
+	self assert: response code equals: 500.
+	self assert: response content equals: 'Halt'! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 10:16:59 pm (UTC)'!
+testCodeSentByStreamDeckThatWarnsIsAnsweredWithAnErrorDescribingTheWarningWhenItsDebuggerIsAbandoned
+
+	| response |
+
+	response := self responseToEvaluating: 'Warning signal: ''Careful'''.
+
+	self assert: response code equals: 500.
+	self assert: response content equals: 'Warning: Careful'! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 10:18:54 pm (UTC)'!
+testCodeSentByStreamDeckWithASyntaxErrorIsAnsweredWithItWithoutOpeningTheDebugger
+
+	| response |
+
+	response := self responseToEvaluating: '3 +'.
+
+	self assert: response code equals: 500.
+	self assert: response content equals: 'SyntaxErrorNotification: 3 +Argument expected ->'.
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #()! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:53:21 pm (UTC)'!
 testCodeSentByStreamDeckWithAWrongTokenIsRejectedWithoutBeingEvaluated
@@ -222,7 +300,7 @@ testCodeThatAssignsAnUnregisteredCapitalizedNameDoesNotRegisterIt
 
 	self assert: (self responseToEvaluating: 'StreamDeckProbe') content equals: 'nil'! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 4/Dec/2026, 10:37:35 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 9:09:23 pm (UTC)'!
 testCodeThatAssignsAnUnregisteredLowercaseNameRegistersIt
 
 	| anotherWebServer |
@@ -232,7 +310,7 @@ testCodeThatAssignsAnUnregisteredLowercaseNameRegistersIt
 		atPort: 9998
 		onInterface: #[127 0 0 1]
 		authenticatingWith: 'secret'
-		evaluatingIn: StreamDeckInstantUserInterfaceProcess new
+		evaluatingIn: StreamDeckInstantUserInterfaceProcess abandoningDebuggers
 		servingWith: anotherWebServer) start.
 
 	self responseToEvaluating: 'five := 5'.
