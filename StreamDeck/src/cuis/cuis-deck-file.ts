@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Http } from "../http/http";
-import { HttpCuis } from "./http-cuis";
+import { HttpCuisImages } from "./http-cuis-images";
 
 export class CuisDeckFile {
   static inFolder(folder: string) {
@@ -12,7 +12,7 @@ export class CuisDeckFile {
   private constructor(private path: string) {
   }
 
-  cuis(http: Http) {
+  images(http: Http) {
     if (!existsSync(this.path)) {
       writeFileSync(this.path, JSON.stringify({
         port: 2847,
@@ -22,6 +22,6 @@ export class CuisDeckFile {
 
     const { port, token } = JSON.parse(readFileSync(this.path, "utf8"));
 
-    return new HttpCuis(port, token, http);
+    return new HttpCuisImages(port, token, http);
   }
 }

@@ -43,6 +43,12 @@ setUp
 	temporaryHomeFolder := (DirectoryEntry userBaseDirectory / 'StreamDeckServerIntegrationTest') assureExistence.
 	webServer := WebServer new! !
 
+!StreamDeckServerIntegrationTest methodsFor: 'running' stamp: 'CAP 6/Dec/2026, 4:29:17 am (UTC)'!
+settingsFileWithPort: aPortNumber token: aToken
+
+	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":', aPortNumber printString, ',"token":"', aToken, '"}'.
+	^StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder! !
+
 !StreamDeckServerIntegrationTest methodsFor: 'running' stamp: 'CAP 6/Dec/2026, 4:28:57 am (UTC)'!
 tearDown
 
@@ -59,17 +65,15 @@ testMissingSettingsFileIsCreatedOnDiskReadableOnlyByItsOwner
 
 	self assert: ((FileIOAccessor default fileMode: settingsFile pathName) printStringBase: 8) equals: '100600'! !
 
-!StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 6/Dec/2026, 4:28:33 am (UTC)'!
+!StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 6/Dec/2026, 4:40:02 am (UTC)'!
 testRestartedServerAcceptsTheTokenItsSettingsFileHasWhenRestarted
 
 	| streamDeckServer |
 
-	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":0,"token":"file-secret"}'.
-	streamDeckServer := (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder) serverOnInterface: #[127 0 0 1] servingWith: webServer.
+	streamDeckServer := (self settingsFileWithPort: 0 token: 'file-secret') serverOnInterface: #[127 0 0 1] servingWith: webServer.
 	streamDeckServer start.
-	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":0,"token":"new-secret"}'.
 
-	streamDeckServer restartWith: (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder).
+	streamDeckServer restartWith: (self settingsFileWithPort: 0 token: 'new-secret').
 
 	self assert: (self contentOfPosting: '3 + 4' to: webServer authorizedWith: 'new-secret') equals: '7'! !
 
@@ -78,12 +82,11 @@ testRestartedServerStillEvaluatesCodeUsingAVariableRegisteredBeforeTheRestart
 
 	| streamDeckServer |
 
-	(temporaryHomeFolder // '.cuisdeck.json') fileContents: '{"port":0,"token":"file-secret"}'.
-	streamDeckServer := (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder) serverOnInterface: #[127 0 0 1] servingWith: webServer.
+	streamDeckServer := (self settingsFileWithPort: 0 token: 'file-secret') serverOnInterface: #[127 0 0 1] servingWith: webServer.
 	streamDeckServer start.
 	StreamDeckServer serving: streamDeckServer during: [ 3 sendToStreamDeckAs: #three ].
 
-	streamDeckServer restartWith: (StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder).
+	streamDeckServer restartWith: (self settingsFileWithPort: 0 token: 'file-secret').
 
 	self assert: (self contentOfPosting: 'three' to: webServer authorizedWith: 'file-secret') equals: '3'! !
 
@@ -103,6 +106,19 @@ testServerCreatedFromASettingsFileOnDiskListensOnlyOnTheGivenInterface
 	((StreamDeckSettingsFile inHomeFolder: temporaryHomeFolder) serverOnInterface: #[127 0 0 1] servingWith: webServer) start.
 
 	self assert: webServer listenerSocket localAddress equals: #[127 0 0 1]! !
+
+!StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 6/Dec/2026, 4:36:33 am (UTC)'!
+testServerListensOnThePortItsSettingsFileHasWhenRestarted
+
+	| ports streamDeckServer |
+
+	ports := self freePorts: 2.
+	streamDeckServer := (self settingsFileWithPort: ports first token: 'file-secret') serverOnInterface: #[127 0 0 1] servingWith: webServer.
+	streamDeckServer start.
+
+	streamDeckServer restartWith: (self settingsFileWithPort: ports last token: 'file-secret').
+
+	self assert: (self contentOfPosting: '3 + 4' toPort: ports last authorizedWith: 'file-secret') equals: '7'! !
 
 !StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:30:24 pm (UTC)'!
 testStoppedServerNoLongerAcceptsConnections
@@ -132,6 +148,18 @@ contentOfPosting: aSourceCode toPort: aPortNumber authorizedWith: aToken
 			content: aSourceCode asUtf8Bytes
 			type: 'text/plain;charset=UTF-8'
 			do: [ :request | request headerAt: 'Authorization' put: 'Bearer ', aToken ] ]) content! !
+
+!StreamDeckServerIntegrationTest methodsFor: 'requesting' stamp: 'CAP 6/Dec/2026, 4:29:17 am (UTC)'!
+freePorts: aCount
+
+	"The ports are taken all at once and then freed, so they are different from each other."
+
+	| probes ports |
+
+	probes := (1 to: aCount) collect: [ :each | WebServer new listenOn: 0 interface: #[127 0 0 1]; yourself ].
+	ports := probes collect: [ :each | each listenerSocket localPort ].
+	probes do: [ :each | each destroy ].
+	^ports! !
 
 !StreamDeckServerIntegrationTest methodsFor: 'requesting' stamp: 'CAP 11/Oct/2026, 9:19:51 pm (UTC)'!
 outcomeOfPostingTo: aPortNumber

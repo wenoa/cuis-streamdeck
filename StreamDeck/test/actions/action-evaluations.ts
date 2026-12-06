@@ -12,6 +12,7 @@ import { QuitWithoutSavingAction } from "../../src/actions/quit-without-saving";
 import { SaveImageAction } from "../../src/actions/save-image";
 import { SaveImageAndQuitAction } from "../../src/actions/save-image-and-quit";
 import { SaveImageAsAction } from "../../src/actions/save-image-as";
+import { SendMessageAction } from "../../src/actions/send-message";
 import { SetCodeAuthorAction } from "../../src/actions/set-code-author";
 import { TestRunnerAction } from "../../src/actions/test-runner";
 import { TextEditorAction } from "../../src/actions/text-editor";
@@ -96,6 +97,14 @@ export const actionEvaluations = [
     actionClass: EvaluateAction,
     settings: { source: "3 + 4" },
     source: "3 + 4",
+  },
+  {
+    actionClass: SendMessageAction,
+    settings: {
+      object: "order",
+      message: "confirm",
+    },
+    source: "order confirm",
   },
 ].map(evaluation => ({
   ...evaluation,

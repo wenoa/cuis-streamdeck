@@ -20,7 +20,7 @@ StreamDeckParser class
 
 !classDefinition: #StreamDeckServer category: #'StreamDeck-Server'!
 Object subclass: #StreamDeckServer
-	instanceVariableNames: 'portNumber interfaceAddress token evaluationProcess webServer variables'
+	instanceVariableNames: 'interfaceAddress token evaluationProcess webServer variables portNumber'
 	classVariableNames: 'ThisServer'
 	poolDictionaries: ''
 	category: 'StreamDeck-Server'!
@@ -87,7 +87,7 @@ resolvingVariablesIn: aDictionary
 
 	^self new initializeResolvingVariablesIn: aDictionary! !
 
-!StreamDeckServer methodsFor: 'initialization' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
+!StreamDeckServer methodsFor: 'initialization' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
 initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith: aToken evaluatingIn: aProcess servingWith: aWebServer
 
 	portNumber := aPortNumber.
@@ -168,19 +168,26 @@ respondTo: aWebRequest withCode: aResponseCode andContent: aResponseContent
 		type: 'text/plain; charset=utf-8'
 		close: false! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:28:42 am (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
+restartAtPort: aPortNumber authenticatingWith: aToken
+
+	self stop.
+	portNumber := aPortNumber.
+	token := aToken.
+	self start! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
 restartWith: aSettingsFile
 
-	aSettingsFile settingsDo: [ :aPortNumber :aToken | token := aToken ]! !
+	aSettingsFile restart: self! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'unknown 14/Oct/2026, 1:10:47 pm (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
 start
 
 	webServer
 		addService: '/evaluations'
-		action: [ :aWebRequest | self handleCodeEvaluationRequest: aWebRequest ];
-
-		listenOn: portNumber interface: interfaceAddress! !
+		action: [ :aWebRequest | self handleCodeEvaluationRequest: aWebRequest ].
+	webServer listenOn: portNumber interface: interfaceAddress! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 12/Oct/2026, 1:20:07 am (UTC)'!
 stop
@@ -292,27 +299,29 @@ serving: aServer during: aClosure
 	ThisServer := aServer.
 	aClosure ensure: [ ThisServer := runningServer ]! !
 
-!StreamDeckSettingsFile methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 12:13:13 am (UTC)'!
-serverOnInterface: anInterfaceAddress servingWith: aWebServer
-
-	^self settingsDo: [ :aPortNumber :aToken |
-		StreamDeckServer
-			atPort: aPortNumber
-			onInterface: anInterfaceAddress
-			authenticatingWith: aToken
-			servingWith: aWebServer ]! !
-
-!StreamDeckSettingsFile methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 12:13:13 am (UTC)'!
-settingsDo: aClosure
-
-	"aClosure receives the port and the token, in that order."
+!StreamDeckSettingsFile methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
+restart: aServer
 
 	| settings |
 
-	file exists ifFalse: [ self storeANewToken ].
-	settings := Json readFrom: file fileContents readStream.
+	settings := self settings.
 
-	^aClosure value: (settings at: 'port') value: (settings at: 'token')! !
+	aServer
+		restartAtPort: (settings at: 'port')
+		authenticatingWith: (settings at: 'token')! !
+
+!StreamDeckSettingsFile methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
+serverOnInterface: anInterfaceAddress servingWith: aWebServer
+
+	| settings |
+
+	settings := self settings.
+
+	^StreamDeckServer
+		atPort: (settings at: 'port')
+		onInterface: anInterfaceAddress
+		authenticatingWith: (settings at: 'token')
+		servingWith: aWebServer! !
 
 !StreamDeckSettingsFile methodsFor: 'initialization' stamp: 'CAP 11/Oct/2026, 3:17:33 am (UTC)'!
 initializeStoredIn: aFile
@@ -327,6 +336,12 @@ storeANewToken
 	file fileContents: ''.
 	file beReadableOnlyByOwner.
 	file appendStreamDo: [ :stream | stream nextPutAll: '{"port":2847,"token":"', UUID new asString, '"}' ]! !
+
+!StreamDeckSettingsFile methodsFor: 'private' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
+settings
+
+	file exists ifFalse: [ self storeANewToken ].
+	^Json readFrom: file fileContents readStream! !
 
 !StreamDeckSettingsFile class methodsFor: 'instance creation' stamp: 'CAP 12/Oct/2026, 12:11:08 am (UTC)'!
 inHomeFolder: aHomeFolder

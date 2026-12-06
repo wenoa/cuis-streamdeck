@@ -1,8 +1,9 @@
 import { action } from "@elgato/streamdeck";
 import { CuisAction } from "./cuis-action";
 import { IncompleteCode } from "./key-code";
+import { KeySettings } from "./key-settings";
 
-type SendMessageSettings = {
+type SendMessageSettings = KeySettings & {
   object?: string;
   message?: string;
 };

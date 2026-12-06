@@ -1,15 +1,15 @@
 import { KeyDownEvent, SingletonAction } from "@elgato/streamdeck";
-import { JsonObject } from "@elgato/utils";
-import { Cuis } from "../cuis/cuis";
+import { CuisImages } from "../cuis/cuis-images";
 import { KeyCode, SmalltalkCode } from "./key-code";
+import { KeySettings } from "./key-settings";
 
-export abstract class CuisAction<TSettings extends JsonObject = JsonObject> extends SingletonAction<TSettings> {
-  constructor(private cuis: Cuis) {
+export abstract class CuisAction<TSettings extends KeySettings = KeySettings> extends SingletonAction<TSettings> {
+  constructor(private images: CuisImages) {
     super();
   }
 
   override async onKeyDown({ action, payload }: KeyDownEvent<TSettings>) {
-    await this.codeOf(payload.settings).pressOn(action, this.cuis);
+    await this.codeOf(payload.settings).pressOn(action, this.images.listeningOnThePortOf(payload.settings));
   }
 
   protected codeOf(settings: TSettings): KeyCode {
