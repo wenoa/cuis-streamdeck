@@ -1,15 +1,9 @@
-import { action, KeyDownEvent, SingletonAction } from "@elgato/streamdeck";
-import { Cuis } from "../cuis/cuis";
+import { action } from "@elgato/streamdeck";
+import { CuisAction } from "./cuis-action";
 
 @action({ UUID: "studio.wenoa.cuis.text-editor" })
-export class TextEditorAction extends SingletonAction {
-  constructor(private cuis: Cuis) {
-    super();
-  }
-
-  override async onKeyDown({ action }: KeyDownEvent) {
-    const evaluation = await this.cuis.evaluate("TextEditor open");
-
-    await evaluation.showOn(action);
+export class TextEditorAction extends CuisAction {
+  protected source() {
+    return "TextEditor open";
   }
 }

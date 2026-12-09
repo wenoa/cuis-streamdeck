@@ -1,15 +1,9 @@
-import { action, KeyDownEvent, SingletonAction } from "@elgato/streamdeck";
-import { Cuis } from "../cuis/cuis";
+import { action } from "@elgato/streamdeck";
+import { CuisAction } from "./cuis-action";
 
 @action({ UUID: "studio.wenoa.cuis.increase-gui-size" })
-export class IncreaseGuiSizeAction extends SingletonAction {
-  constructor(private cuis: Cuis) {
-    super();
-  }
-
-  override async onKeyDown({ action }: KeyDownEvent) {
-    const evaluation = await this.cuis.evaluate("Theme setDefaultFontSize: (FontFamily defaultPointSize + 1 min: 40)");
-
-    await evaluation.showOn(action);
+export class IncreaseGuiSizeAction extends CuisAction {
+  protected source() {
+    return "Theme setDefaultFontSize: (FontFamily defaultPointSize + 1 min: 40)";
   }
 }

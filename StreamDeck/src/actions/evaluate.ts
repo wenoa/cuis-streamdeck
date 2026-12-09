@@ -1,25 +1,18 @@
-import { action, KeyDownEvent, SingletonAction } from "@elgato/streamdeck";
-import { Cuis } from "../cuis/cuis";
+import { action } from "@elgato/streamdeck";
+import { CuisAction } from "./cuis-action";
+import { IncompleteCode } from "./key-code";
 
 type EvaluateSettings = {
   source?: string;
 };
 
 @action({ UUID: "studio.wenoa.cuis.evaluate" })
-export class EvaluateAction extends SingletonAction<EvaluateSettings> {
-  constructor(private cuis: Cuis) {
-    super();
+export class EvaluateAction extends CuisAction<EvaluateSettings> {
+  protected source({ source = "" }: EvaluateSettings) {
+    return source;
   }
 
-  override async onKeyDown({ action, payload }: KeyDownEvent<EvaluateSettings>) {
-    const { source = "" } = payload.settings;
-
-    if (source === "") {
-      await action.showAlert();
-    } else {
-      const evaluation = await this.cuis.evaluate(source);
-
-      await evaluation.showOn(action);
-    }
+  protected override codeOf(settings: EvaluateSettings) {
+    return this.source(settings) === "" ? new IncompleteCode() : super.codeOf(settings);
   }
 }

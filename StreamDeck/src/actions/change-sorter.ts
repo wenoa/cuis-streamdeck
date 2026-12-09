@@ -1,15 +1,9 @@
-import { action, KeyDownEvent, SingletonAction } from "@elgato/streamdeck";
-import { Cuis } from "../cuis/cuis";
+import { action } from "@elgato/streamdeck";
+import { CuisAction } from "./cuis-action";
 
 @action({ UUID: "studio.wenoa.cuis.change-sorter" })
-export class ChangeSorterAction extends SingletonAction {
-  constructor(private cuis: Cuis) {
-    super();
-  }
-
-  override async onKeyDown({ action }: KeyDownEvent) {
-    const evaluation = await this.cuis.evaluate("ChangeSorter open");
-
-    await evaluation.showOn(action);
+export class ChangeSorterAction extends CuisAction {
+  protected source() {
+    return "ChangeSorter open";
   }
 }

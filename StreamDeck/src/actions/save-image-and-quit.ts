@@ -1,15 +1,9 @@
-import { action, KeyDownEvent, SingletonAction } from "@elgato/streamdeck";
-import { Cuis } from "../cuis/cuis";
+import { action } from "@elgato/streamdeck";
+import { CuisAction } from "./cuis-action";
 
 @action({ UUID: "studio.wenoa.cuis.save-image-and-quit" })
-export class SaveImageAndQuitAction extends SingletonAction {
-  constructor(private cuis: Cuis) {
-    super();
-  }
-
-  override async onKeyDown({ action }: KeyDownEvent) {
-    const evaluation = await this.cuis.evaluate("Smalltalk saveAndQuit");
-
-    await evaluation.showOn(action);
+export class SaveImageAndQuitAction extends CuisAction {
+  protected source() {
+    return "Smalltalk saveAndQuit";
   }
 }

@@ -1,5 +1,6 @@
-import { action, KeyDownEvent, SingletonAction } from "@elgato/streamdeck";
-import { Cuis } from "../cuis/cuis";
+import { action } from "@elgato/streamdeck";
+import { CuisAction } from "./cuis-action";
+import { IncompleteCode } from "./key-code";
 
 type SendMessageSettings = {
   object?: string;
@@ -7,20 +8,18 @@ type SendMessageSettings = {
 };
 
 @action({ UUID: "studio.wenoa.cuis.send-message" })
-export class SendMessageAction extends SingletonAction<SendMessageSettings> {
-  constructor(private cuis: Cuis) {
-    super();
+export class SendMessageAction extends CuisAction<SendMessageSettings> {
+  protected source({ object, message }: SendMessageSettings) {
+    return `${object} ${message}`;
   }
 
-  override async onKeyDown({ action, payload }: KeyDownEvent<SendMessageSettings>) {
-    const { object = "", message = "" } = payload.settings;
+  protected override codeOf(settings: SendMessageSettings) {
+    const { object = "", message = "" } = settings;
 
     if (object.trim() === "" || message.trim() === "") {
-      await action.showAlert();
-    } else {
-      const evaluation = await this.cuis.evaluate(`${object} ${message}`);
-
-      await evaluation.showOn(action);
+      return new IncompleteCode();
     }
+
+    return super.codeOf(settings);
   }
 }
