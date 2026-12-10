@@ -4,7 +4,7 @@ import { KeyCode, SmalltalkCode } from "./key-code";
 import { KeySettings } from "./key-settings";
 
 export abstract class CuisAction<TSettings extends KeySettings = KeySettings> extends SingletonAction<TSettings> {
-  constructor(private images: CuisImages) {
+  constructor(protected images: CuisImages) {
     super();
   }
 

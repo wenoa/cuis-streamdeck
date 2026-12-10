@@ -1,9 +1,10 @@
-import { KeyDownEvent } from "@elgato/streamdeck";
+import { KeyDownEvent, WillAppearEvent } from "@elgato/streamdeck";
 
 type KeySettings = KeyDownEvent["payload"]["settings"];
 
 export class FakeKeyAction<TSettings extends KeySettings> implements Partial<KeyDownEvent<TSettings>["action"]> {
   private lastShownFeedback = "";
+  private lastShownImage = "";
 
   constructor(private settings = {} as TSettings) {
   }
@@ -13,8 +14,18 @@ export class FakeKeyAction<TSettings extends KeySettings> implements Partial<Key
     this.lastShownFeedback = "alert";
   }
 
+  // Without an image, the key goes back to the icon of its action.
+  async setImage(image?: string) {
+    await new Promise(resolve => setTimeout(resolve));
+    this.lastShownImage = image ?? "icon";
+  }
+
   lastFeedback() {
     return this.lastShownFeedback;
+  }
+
+  lastImage() {
+    return this.lastShownImage;
   }
 
   pressed() {
@@ -22,5 +33,12 @@ export class FakeKeyAction<TSettings extends KeySettings> implements Partial<Key
       action: this,
       payload: { settings: this.settings },
     } as unknown as KeyDownEvent<TSettings>;
+  }
+
+  appeared() {
+    return {
+      action: this,
+      payload: { settings: this.settings },
+    } as unknown as WillAppearEvent<TSettings>;
   }
 }

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { SendMessageAction } from "../../src/actions/send-message";
 import { WorkspaceAction } from "../../src/actions/workspace";
 import { HttpCuisImages } from "../../src/cuis/http-cuis-images";
 import { FakeHttp } from "../http/fake-http";
 import { FakeKeyAction } from "../stream-deck/fake-key-action";
+
+const clockPicture = "data:image/png;base64,iVBORw0KGgo=";
 
 describe("HttpCuis", () => {
   it("pressing a key shows an alert when Cuis answers with a failure", async () => {
@@ -37,5 +40,80 @@ describe("HttpCuis", () => {
         headers: { Authorization: "Bearer secret" },
       },
     });
+  });
+
+  it("a Send Message key that appears sends its request to Cuis authorized with the token of the connection", async () => {
+    const http = new FakeHttp();
+    const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
+
+    await sendMessage.onWillAppear(new FakeKeyAction({
+      object: "clock",
+      message: "turnRed",
+    }).appeared());
+
+    expect(http.lastRequest()).toMatchObject({
+      options: {
+        method: "POST",
+        headers: { Authorization: "Bearer secret" },
+      },
+    });
+  });
+
+  it("a Send Message key that appears shows the drawing Cuis answers for its object", async () => {
+    const key = new FakeKeyAction({
+      object: "clock",
+      message: "turnRed",
+    });
+    const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", FakeHttp.drawing(clockPicture)));
+
+    await sendMessage.onWillAppear(key.appeared());
+
+    expect(key.lastImage()).toBe(clockPicture);
+  });
+
+  it("a Send Message key that appears shows the icon of its action when its object doesn't draw itself", async () => {
+    const key = new FakeKeyAction({
+      object: "3",
+      message: "factorial",
+    });
+    const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", FakeHttp.answering(204)));
+
+    await sendMessage.onWillAppear(key.appeared());
+
+    expect(key.lastImage()).toBe("icon");
+  });
+
+  it("a Send Message key that appears shows the icon of its action without an alert when its object fails to be evaluated", async () => {
+    const key = new FakeKeyAction({
+      object: "3 /",
+      message: "factorial",
+    });
+    const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", FakeHttp.answering(500)));
+
+    await sendMessage.onWillAppear(key.appeared());
+
+    expect(key.lastImage()).toBe("icon");
+    expect(key.lastFeedback()).toBe("");
+  });
+
+  it("pressing a Send Message key sends its message to its object and then asks Cuis for the drawing of the object", async () => {
+    const http = new FakeHttp();
+    const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
+
+    await sendMessage.onKeyDown(new FakeKeyAction({
+      object: "clock",
+      message: "turnRed",
+    }).pressed());
+
+    expect(http.sentRequests()).toEqual([
+      {
+        url: "http://127.0.0.1:2847/evaluations",
+        body: "clock turnRed",
+      },
+      {
+        url: "http://127.0.0.1:2847/displays",
+        body: "clock",
+      },
+    ]);
   });
 });

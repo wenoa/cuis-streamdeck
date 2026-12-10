@@ -1,11 +1,13 @@
-'From Cuis7.9 [latest update: #8340] on 9 December 2026 at 6:16:26 pm'!
+'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 5:28:26 pm'!
 'Description '!
 !provides: 'StreamDeck' '0.1.1'!
+!requires: 'Graphics-Files-Additional' '1.30.0' '1.*.*'!
 !requires: 'Identities-UUID' '1.11.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
 !requires: 'JSON' '1.29.0' '1.*.*'!
 !requires: 'OSProcess' '1.37.0' '1.*.*'!
 SystemOrganization addCategory: #'StreamDeck-Server'!
+SystemOrganization addCategory: #StreamDeck!
 
 
 !classDefinition: #StreamDeckParser category: #'StreamDeck-Server'!
@@ -16,6 +18,36 @@ Parser subclass: #StreamDeckParser
 	category: 'StreamDeck-Server'!
 !classDefinition: 'StreamDeckParser class' category: #'StreamDeck-Server'!
 StreamDeckParser class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckKeyDisplay category: #'StreamDeck-Server'!
+Object subclass: #StreamDeckKeyDisplay
+	instanceVariableNames: 'picture'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeck-Server'!
+!classDefinition: 'StreamDeckKeyDisplay class' category: #'StreamDeck-Server'!
+StreamDeckKeyDisplay class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckKeyPicture category: #'StreamDeck-Server'!
+Object subclass: #StreamDeckKeyPicture
+	instanceVariableNames: 'form'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeck-Server'!
+!classDefinition: 'StreamDeckKeyPicture class' category: #'StreamDeck-Server'!
+StreamDeckKeyPicture class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckNoKeyPicture category: #'StreamDeck-Server'!
+Object subclass: #StreamDeckNoKeyPicture
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeck-Server'!
+!classDefinition: 'StreamDeckNoKeyPicture class' category: #'StreamDeck-Server'!
+StreamDeckNoKeyPicture class
 	instanceVariableNames: ''!
 
 !classDefinition: #StreamDeckServer category: #'StreamDeck-Server'!
@@ -50,11 +82,11 @@ StreamDeckUserInterfaceProcess class
 
 
 !StreamDeckServer commentStamp: '<historical>'!
-Lets the Stream Deck plugin evaluate Smalltalk code in this image.
+Lets the Stream Deck plugin evaluate Smalltalk code in this image, and draw objects on its keys.
 
-Answers POST /evaluations. The body is the code, encoded as UTF-8, and the request has to carry the token in its Authorization header, as Bearer <token>. A request without it is answered 401 and its code is not evaluated.
+Answers POST /evaluations and POST /displays. The body is the code, encoded as UTF-8, and the request has to carry the token in its Authorization header, as Bearer <token>. A request without it is answered 401 and its code is not evaluated.
 
-The code is evaluated in the evaluation process, the user interface process unless another one is given, the same way a Do it in a Workspace would evaluate it. The answer is 200 with the printString of the result, or 500 with the description of the error.
+The code is evaluated in the evaluation process, the user interface process unless another one is given, the same way a Do it in a Workspace would evaluate it. /evaluations answers 200 with the printString of the result. /displays asks the result to draw itself on a key with #drawOnStreamDeckKey:, and answers 200 with what it drew, as a PNG in a data URL, or 204 when it drew nothing. Either answers 500 with the description of the error when the code fails.
 
 Serves through a WebServer, or anything that answers the same messages, listening on the given port and interface.!
 
@@ -87,6 +119,82 @@ resolvingVariablesIn: aDictionary
 
 	^self new initializeResolvingVariablesIn: aDictionary! !
 
+!StreamDeckKeyDisplay methodsFor: 'responding' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
+answer: aWebRequest through: aStreamDeckServer
+
+	picture answer: aWebRequest through: aStreamDeckServer! !
+
+!StreamDeckKeyDisplay methodsFor: 'initialization' stamp: 'CAP 10/Dec/2026, 1:49:13 am (UTC)'!
+initialize
+
+	picture := StreamDeckNoKeyPicture new! !
+
+!StreamDeckKeyDisplay methodsFor: 'drawing' stamp: 'CAP 11/Dec/2026, 8:23:04 pm (UTC)'!
+showDrawingOf: anExtent drawnAt: aDrawingClosure
+
+	"The drawing is made at the extent that fills the key in its longest side, keeping its proportions, and centered on the key."
+
+	picture := StreamDeckKeyPicture showing: (self centered: (aDrawingClosure value: (self extentFitting: anExtent)))! !
+
+!StreamDeckKeyDisplay methodsFor: 'accessing' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
+extent
+
+	"Stream Deck scales a key picture to the key of each model; 144 by 144 pixels looks sharp on all of them."
+
+	^144@144! !
+
+!StreamDeckKeyDisplay methodsFor: 'private' stamp: 'CAP 11/Dec/2026, 7:24:37 pm (UTC)'!
+centered: aForm
+
+	"The form is centered on the key; the rest of the key stays transparent."
+
+	| centeredForm |
+
+	centeredForm := Form extent: self extent depth: 32.
+	centeredForm
+		copy: aForm boundingBox
+		from: aForm
+		to: self extent - aForm extent // 2
+		rule: Form over.
+	^centeredForm! !
+
+!StreamDeckKeyDisplay methodsFor: 'private' stamp: 'CAP 11/Dec/2026, 7:24:57 pm (UTC)'!
+extentFitting: anExtent
+
+	"The extent of a drawing of anExtent scaled to fill the key in its longest side, keeping its proportions."
+
+	^anExtent * (self extent x / anExtent x min: self extent y / anExtent y)! !
+
+!StreamDeckKeyPicture methodsFor: 'initialization' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
+initializeShowing: aForm
+
+	form := aForm! !
+
+!StreamDeckKeyPicture methodsFor: 'responding' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
+answer: aWebRequest through: aStreamDeckServer
+
+	aStreamDeckServer answer: aWebRequest withKeyPicture: self dataUrl! !
+
+!StreamDeckKeyPicture methodsFor: 'responding' stamp: 'CAP 10/Dec/2026, 1:56:38 am (UTC)'!
+dataUrl
+
+	"The Stream Deck takes a key picture as a PNG in a data URL."
+
+	| png |
+
+	png := ByteArray streamContents: [ :stream | PNGReadWriter putForm: form onStream: stream ].
+	^'data:image/png;base64,', (Base64MimeConverter mimeEncode: png readStream multiLine: false) contents! !
+
+!StreamDeckKeyPicture class methodsFor: 'instance creation' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
+showing: aForm
+
+	^self new initializeShowing: aForm! !
+
+!StreamDeckNoKeyPicture methodsFor: 'responding' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
+answer: aWebRequest through: aStreamDeckServer
+
+	aStreamDeckServer answerWithoutKeyPicture: aWebRequest! !
+
 !StreamDeckServer methodsFor: 'initialization' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
 initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith: aToken evaluatingIn: aProcess servingWith: aWebServer
 
@@ -97,14 +205,23 @@ initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith
 	webServer := aWebServer.
 	variables := Dictionary new! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 9/Dec/2026, 7:47:24 pm (UTC)'!
-answer: aWebRequest evaluating: aSourceCode
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
+answer: aWebRequest displaying: anObject
+
+	| display |
+
+	display := StreamDeckKeyDisplay new.
+	anObject drawOnStreamDeckKey: display.
+	display answer: aWebRequest through: self! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:03:15 am (UTC)'!
+answer: aWebRequest evaluating: aSourceCode answeringTheResultWith: anAnsweringClosure
 
 	"A failure opens the debugger, and the request is answered once it is resolved: with the result if it proceeds, with the failure if it is abandoned. A syntax error has nothing to fix in the image, so it is answered right away."
 
 	| failure |
 
-	[ [ [ self answer: aWebRequest with: (self evaluate: aSourceCode) ]
+	[ [ [ anAnsweringClosure value: (self evaluate: aSourceCode) ]
 			on: SyntaxErrorNotification
 			do: [ :error | self answer: aWebRequest failingWith: error ] ]
 		on: Error, Halt, Warning
@@ -124,6 +241,18 @@ answer: aWebRequest with: aResult
 
 	self whileTheStreamDeckWaits: [ aWebRequest send200Response: aResult printString ]! !
 
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
+answer: aWebRequest withKeyPicture: aDataUrl
+
+	self whileTheStreamDeckWaits: [ self respondTo: aWebRequest withCode: 200 andContent: aDataUrl ]! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
+answerWithoutKeyPicture: aWebRequest
+
+	"Nothing was drawn: the key keeps its icon."
+
+	self whileTheStreamDeckWaits: [ self respondTo: aWebRequest withCode: 204 andContent: '' ]! !
+
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 4/Dec/2026, 10:18:48 pm (UTC)'!
 evaluate: aSourceCode
 
@@ -135,8 +264,8 @@ evaluate: aSourceCode
 		notifying: nil
 		ifFail: [ nil ]! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 9/Dec/2026, 8:49:48 pm (UTC)'!
-evaluateCodeFromRequest: aWebRequest
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:03:15 am (UTC)'!
+evaluateCodeFromRequest: aWebRequest answeringTheResultWith: anAnsweringClosure
 
 	"The code is read before the user interface gets to it: once this action returns, WebServer goes back to reading the connection."
 
@@ -144,13 +273,23 @@ evaluateCodeFromRequest: aWebRequest
 
 	sourceCode := UnicodeString fromUtf8Bytes: aWebRequest content asByteArray.
 
-	^ evaluationProcess do: [ self answer: aWebRequest evaluating: sourceCode ]! !
+	^ evaluationProcess do: [ self answer: aWebRequest evaluating: sourceCode answeringTheResultWith: anAnsweringClosure ]! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'unknown 14/Oct/2026, 1:16:29 pm (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:03:15 am (UTC)'!
 handleCodeEvaluationRequest: aWebRequest
 
 	^ self ifAuthenticated: aWebRequest do: [
-		self evaluateCodeFromRequest: aWebRequest ]! !
+		self
+			evaluateCodeFromRequest: aWebRequest
+			answeringTheResultWith: [ :aResult | self answer: aWebRequest with: aResult ] ]! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:03:15 am (UTC)'!
+handleDisplayRequest: aWebRequest
+
+	^ self ifAuthenticated: aWebRequest do: [
+		self
+			evaluateCodeFromRequest: aWebRequest
+			answeringTheResultWith: [ :anObject | self answer: aWebRequest displaying: anObject ] ]! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'unknown 14/Oct/2026, 1:12:41 pm (UTC)'!
 ifAuthenticated: aWebRequest do: aClosure
@@ -181,12 +320,15 @@ restartWith: aSettingsFile
 
 	aSettingsFile restart: self! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 1:48:14 am (UTC)'!
 start
 
 	webServer
 		addService: '/evaluations'
 		action: [ :aWebRequest | self handleCodeEvaluationRequest: aWebRequest ].
+	webServer
+		addService: '/displays'
+		action: [ :aWebRequest | self handleDisplayRequest: aWebRequest ].
 	webServer listenOn: portNumber interface: interfaceAddress! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 12/Oct/2026, 1:20:07 am (UTC)'!
@@ -228,7 +370,7 @@ atPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith: aToken s
 		evaluatingIn: StreamDeckUserInterfaceProcess new
 		servingWith: aWebServer! !
 
-!StreamDeckServer class methodsFor: 'class initialization' stamp: 'CAP 13/Oct/2026, 7:24:18 pm (UTC)'!
+!StreamDeckServer class methodsFor: 'class initialization' stamp: 'CAP 11/Dec/2026, 6:00:00 pm (UTC)'!
 initialize
 
 	Smalltalk
@@ -353,10 +495,22 @@ do: aClosure
 
 	UISupervisor whenUIinSafeState: aClosure! !
 
-!Object methodsFor: '*StreamDeck' stamp: 'CAP 5/Dec/2026, 11:02:54 pm (UTC)'!
+!Object methodsFor: '*StreamDeck' stamp: 'CAP 10/Dec/2026, 1:48:14 am (UTC)'!
+drawOnStreamDeckKey: aStreamDeckKeyDisplay
+
+	"An object draws nothing on a Stream Deck key unless it says how it looks there."! !
+
+!Object methodsFor: '*StreamDeck' stamp: 'CAP 11/Dec/2026, 5:29:29 pm (UTC)'!
 sendToStreamDeckAs: aSymbol
 
 	StreamDeckServer at: aSymbol put: self! !
+
+!Morph methodsFor: '*StreamDeck' stamp: 'CAP 11/Dec/2026, 8:23:04 pm (UTC)'!
+drawOnStreamDeckKey: aStreamDeckKeyDisplay
+
+	aStreamDeckKeyDisplay
+		showDrawingOf: self findFullBoundsInOwner extent
+		drawnAt: [ :anExtent | self imageFormVG: anExtent depth: 32 ]! !
 
 !FileEntry methodsFor: '*StreamDeck' stamp: 'CAP 12/Oct/2026, 12:11:11 am (UTC)'!
 beReadableOnlyByOwner

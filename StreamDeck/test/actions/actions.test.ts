@@ -45,7 +45,7 @@ describe.each(actionEvaluations)("$name", ({ actionClass, settings, source }) =>
       port: "2848",
     }).pressed());
 
-    expect(http.lastRequest()).toMatchObject({ url: "http://127.0.0.1:2848/evaluations" });
+    expect(http.reachedPorts()).toEqual(["2848"]);
   });
 
   it("pressing a key whose port was never set reaches the Cuis image listening on the port of .cuisdeck.json", async () => {
@@ -55,7 +55,7 @@ describe.each(actionEvaluations)("$name", ({ actionClass, settings, source }) =>
 
     await action.onKeyDown(new FakeKeyAction(settings).pressed());
 
-    expect(http.lastRequest()).toMatchObject({ url: "http://127.0.0.1:3000/evaluations" });
+    expect(http.reachedPorts()).toEqual(["3000"]);
   });
 
   it("pressing a key whose port was emptied reaches the Cuis image listening on the port of .cuisdeck.json", async () => {
@@ -68,6 +68,6 @@ describe.each(actionEvaluations)("$name", ({ actionClass, settings, source }) =>
       port: "",
     }).pressed());
 
-    expect(http.lastRequest()).toMatchObject({ url: "http://127.0.0.1:3000/evaluations" });
+    expect(http.reachedPorts()).toEqual(["3000"]);
   });
 });

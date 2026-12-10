@@ -14,6 +14,6 @@ export class EvaluateAction extends CuisAction<EvaluateSettings> {
   }
 
   protected override codeOf(settings: EvaluateSettings) {
-    return this.source(settings) === "" ? new IncompleteCode() : super.codeOf(settings);
+    return this.source(settings).trim() === "" ? new IncompleteCode() : super.codeOf(settings);
   }
 }

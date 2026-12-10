@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8340] on 9 December 2026 at 6:16:26 pm'!
+'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 5:28:26 pm'!
 'Description '!
 !provides: 'StreamDeckTests' '0.1.1'!
 !requires: 'StreamDeck' '0.1.1' '0.*.*'!
@@ -168,6 +168,13 @@ outcomeOfPostingTo: aPortNumber
 		on: ConnectionRefused
 		do: [ :error | 'refused' ]! !
 
+!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 11/Dec/2026, 6:24:38 pm (UTC)'!
+performTest
+
+	"Objects sent to Stream Deck while the test runs reach the server of the test."
+
+	StreamDeckServer serving: streamDeckServer during: [ super performTest ]! !
+
 !StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 9/Dec/2026, 9:16:22 pm (UTC)'!
 setUp
 
@@ -186,18 +193,56 @@ startServerEvaluatingIn: aUserInterfaceProcess
 		servingWith: offlineWebServer.
 	streamDeckServer start! !
 
-!StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 11/Dec/2026, 6:24:38 pm (UTC)'!
-performTest
-
-	"Objects sent to Stream Deck while the test runs reach the server of the test."
-
-	StreamDeckServer serving: streamDeckServer during: [ super performTest ]! !
-
 !StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 4/Dec/2026, 10:36:13 pm (UTC)'!
 tearDown
 
 	Smalltalk removeKey: #StreamDeckProbe ifAbsent: [].
 	Undeclared removeKey: #StreamDeckProbe ifAbsent: []! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 10/Dec/2026, 2:02:52 am (UTC)'!
+testAKeyWhoseObjectFailsToBeEvaluatedIsDrawnAsTheObjectTheDebuggerProceedsWith
+
+	| clock response |
+
+	clock := BorderedBoxMorph new.
+	clock morphExtent: 60@40; color: Color red; borderWidth: 0.
+	self startServerEvaluatingIn: (StreamDeckInstantUserInterfaceProcess proceedingInDebuggersWith: clock).
+
+	response := self responseToDisplaying: '3 / 0'.
+
+	self assert: response code equals: 200.
+	self assert: ((self pictureIn: response content) colorAt: 72@72) equals: Color red! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:20:28 pm (UTC)'!
+testARegisteredMorphMuchWiderThanTheKeyIsDrawnReducedToFitWholeWithItsBlueBottomRightCornerOnTheKey
+
+	"The 1200 by 600 box, more than four times as wide as the key, its blue corner beyond that, is drawn 144 by 72, vertically centered from row 36, so its blue 100 by 100 corner falls between 132@96 and 144@108."
+
+	| box corner drawing |
+
+	box := BorderedBoxMorph new.
+	box morphExtent: 1200@600; color: Color red; borderWidth: 0.
+	corner := BorderedBoxMorph new.
+	corner morphExtent: 100@100; color: Color blue; borderWidth: 0.
+	box addMorph: corner.
+	corner morphPosition: 1100@500.
+	box sendToStreamDeckAs: #box.
+
+	drawing := self pictureIn: (self responseToDisplaying: 'box') content.
+
+	self assert: (drawing colorAt: 138@102) equals: Color blue! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+testAnObjectThatIsNotAMorphIsAnsweredWithoutADrawing
+
+	| response |
+
+	3 sendToStreamDeckAs: #three.
+
+	response := self responseToDisplaying: 'three'.
+
+	self assert: response code equals: 204.
+	self assert: response content isEmpty! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:24:32 pm (UTC)'!
 testCodeSentByStreamDeckCanUseAnObjectAddedToStreamDeckByTheNameItWasAddedAs
@@ -420,6 +465,62 @@ testServerCreatedFromASettingsFileListensOnTheSpecifiedPortAndRequiresTheSpecifi
 	self assert: offlineWebServer listenerPort equals: 5001.
 	self assert: (self responseToEvaluating: '3 + 4' authenticatingWith: 'file-secret') content equals: '7'! !
 
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+testTheDrawingOfAKeyRequestedWithAWrongTokenIsRejected
+
+	BorderedBoxMorph new sendToStreamDeckAs: #clock.
+
+	self assert: (self responseToDisplaying: 'clock' authenticatingWith: 'wrong') code equals: 401! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 10/Dec/2026, 2:02:28 am (UTC)'!
+testTheDrawingOfAKeyWhoseObjectFailsToBeEvaluatedIsAnsweredWithTheErrorDescriptionWhenTheDebuggerIsAbandoned
+
+	| response |
+
+	response := self responseToDisplaying: '3 / 0'.
+
+	self assert: response code equals: 500.
+	self assert: response content equals: 'ZeroDivide'.
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #('ZeroDivide')! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+testTheDrawingOfAKeyWhoseObjectFailsToDrawItselfIsAnsweredWithTheErrorDescriptionWhenTheDebuggerIsAbandoned
+
+	| response |
+
+	StreamDeckObjectThatDividesByZeroWhileDrawingItself new sendToStreamDeckAs: #clock.
+
+	response := self responseToDisplaying: 'clock'.
+
+	self assert: response code equals: 500.
+	self assert: response content equals: 'ZeroDivide'.
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #('ZeroDivide')! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 10/Dec/2026, 2:02:06 am (UTC)'!
+testTheDrawingOfAKeyWhoseObjectIsWrittenWithASyntaxErrorIsAnsweredWithTheSyntaxErrorWithoutOpeningTheDebugger
+
+	| response |
+
+	response := self responseToDisplaying: '3 +'.
+
+	self assert: response code equals: 500.
+	self assert: response content equals: 'SyntaxErrorNotification: 3 +Argument expected ->'.
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #()! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+testTheDrawingOfARegisteredMorphIsAnsweredInASingleLine
+
+	| clock response |
+
+	clock := BorderedBoxMorph new.
+	clock morphExtent: 60@40.
+	clock sendToStreamDeckAs: #clock.
+
+	response := self responseToDisplaying: 'clock'.
+
+	self assert: (self pictureIn: response content) extent equals: 144@144.
+	self deny: (response content anySatisfy: [ :character | character isLineSeparator ])! !
+
 !StreamDeckServerTest methodsFor: 'evaluating' stamp: 'CAP 5/Oct/2026, 3:24:09 am (UTC)'!
 responseToEvaluating: aSourceCode
 
@@ -439,3 +540,27 @@ responseToEvaluating: aSourceCode authenticatingWith: aToken
 tokenStoredIn: aHomeFolder
 
 	^(Json readFrom: (aHomeFolder // '.cuisdeck.json') fileContents readStream) at: 'token'! !
+
+!StreamDeckServerTest methodsFor: 'drawing' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
+pictureIn: aDataUrl
+
+	"The Stream Deck takes the drawing of a key as a PNG in a data URL."
+
+	| prefix |
+
+	prefix := 'data:image/png;base64,'.
+	self assert: (aDataUrl beginsWith: prefix).
+	^PNGReadWriter formFromStream: (Base64MimeConverter mimeDecodeToBytes: (aDataUrl allButFirst: prefix size) readStream)! !
+
+!StreamDeckServerTest methodsFor: 'drawing' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
+responseToDisplaying: anObjectSourceCode
+
+	^self responseToDisplaying: anObjectSourceCode authenticatingWith: 'secret'! !
+
+!StreamDeckServerTest methodsFor: 'drawing' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
+responseToDisplaying: anObjectSourceCode authenticatingWith: aToken
+
+	^offlineWebServer
+		post: anObjectSourceCode asUtf8Bytes asString
+		to: '/displays'
+		authorization: 'Bearer ', aToken! !

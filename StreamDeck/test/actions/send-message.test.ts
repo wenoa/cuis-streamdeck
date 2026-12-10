@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SendMessageAction } from "../../src/actions/send-message";
+import { HttpCuisImages } from "../../src/cuis/http-cuis-images";
 import { FakeCuis } from "../cuis/fake-cuis";
+import { FakeHttp } from "../http/fake-http";
 import { FakeKeyAction } from "../stream-deck/fake-key-action";
+
+const clockPicture = "data:image/png;base64,iVBORw0KGgo=";
 
 describe("SendMessageAction", () => {
   it("pressing each key asks Cuis to send the message of that key to its object", async () => {
@@ -20,45 +24,93 @@ describe("SendMessageAction", () => {
     expect(cuis.lastEvaluation()).toBe("list add: 3");
   });
 
-  it("pressing a key without an object shows an alert", async () => {
-    const key = new FakeKeyAction({ message: "confirm" });
-    const sendMessage = new SendMessageAction(new FakeCuis());
+  describe("when its key appears", () => {
+    it("shows the drawing Cuis answers", async () => {
+      const key = new FakeKeyAction({
+        object: "clock",
+        message: "turnRed",
+      });
+      const sendMessage = new SendMessageAction(FakeCuis.drawing(clockPicture));
 
-    await sendMessage.onKeyDown(key.pressed());
+      await sendMessage.onWillAppear(key.appeared());
 
-    expect(key.lastFeedback()).toBe("alert");
-  });
-
-  it("pressing a key whose object is only spaces shows an alert", async () => {
-    const key = new FakeKeyAction({
-      object: "   ",
-      message: "confirm",
+      expect(key.lastImage()).toBe(clockPicture);
     });
-    const sendMessage = new SendMessageAction(new FakeCuis());
 
-    await sendMessage.onKeyDown(key.pressed());
+    describe("and the key has no message", () => {
+      it("shows the icon of the action without an alert and without asking Cuis anything", async () => {
+        const key = new FakeKeyAction({
+          object: "clock",
+          message: "",
+        });
+        const http = FakeHttp.drawing(clockPicture);
+        const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
 
-    expect(key.lastFeedback()).toBe("alert");
-  });
+        await sendMessage.onWillAppear(key.appeared());
 
-  it("pressing a key whose message is only spaces shows an alert", async () => {
-    const key = new FakeKeyAction({
-      object: "order",
-      message: "   ",
+        expect(key.lastImage()).toBe("icon");
+        expect(key.lastFeedback()).toBe("");
+        expect(http.sentRequests()).toEqual([]);
+      });
     });
-    const sendMessage = new SendMessageAction(new FakeCuis());
-
-    await sendMessage.onKeyDown(key.pressed());
-
-    expect(key.lastFeedback()).toBe("alert");
   });
 
-  it("pressing a key without a message shows an alert", async () => {
-    const key = new FakeKeyAction({ object: "order" });
-    const sendMessage = new SendMessageAction(new FakeCuis());
+  describe("when its key is pressed", () => {
+    it("shows the drawing Cuis answers", async () => {
+      const key = new FakeKeyAction({
+        object: "clock",
+        message: "turnRed",
+      });
+      const sendMessage = new SendMessageAction(FakeCuis.drawing(clockPicture));
 
-    await sendMessage.onKeyDown(key.pressed());
+      await sendMessage.onKeyDown(key.pressed());
 
-    expect(key.lastFeedback()).toBe("alert");
+      expect(key.lastImage()).toBe(clockPicture);
+    });
+
+    describe.each([
+      ["has no object", { message: "confirm" }],
+      ["has only spaces as its object", {
+        object: "   ",
+        message: "confirm",
+      }],
+      ["has no message", { object: "order" }],
+      ["has only spaces as its message", {
+        object: "order",
+        message: "   ",
+      }],
+    ])("and the key %s", (_, settings) => {
+      it("shows an alert without asking Cuis anything", async () => {
+        const key = new FakeKeyAction(settings);
+        const http = new FakeHttp();
+        const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
+
+        await sendMessage.onKeyDown(key.pressed());
+
+        expect(key.lastFeedback()).toBe("alert");
+        expect(http.sentRequests()).toEqual([]);
+      });
+    });
+
+    describe("and the message of the key fails", () => {
+      it("shows an alert without asking Cuis for the drawing of the object", async () => {
+        const key = new FakeKeyAction({
+          object: "clock",
+          message: "explode",
+        });
+        const http = FakeHttp.answering(500);
+        const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
+
+        await sendMessage.onKeyDown(key.pressed());
+
+        expect(key.lastFeedback()).toBe("alert");
+        expect(http.sentRequests()).toEqual([
+          {
+            url: "http://127.0.0.1:2847/evaluations",
+            body: "clock explode",
+          },
+        ]);
+      });
+    });
   });
 });

@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8340] on 9 December 2026 at 6:16:26 pm'!
+'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 5:28:26 pm'!
 'Description '!
 !provides: 'StreamDeckFakes' '0.1.1'!
 !requires: 'StreamDeck' '0.1.1' '0.*.*'!
@@ -33,6 +33,16 @@ Object subclass: #StreamDeckInstantUserInterfaceProcess
 	category: 'StreamDeckFakes'!
 !classDefinition: 'StreamDeckInstantUserInterfaceProcess class' category: #StreamDeckFakes!
 StreamDeckInstantUserInterfaceProcess class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckObjectThatDividesByZeroWhileDrawingItself category: #StreamDeckFakes!
+Object subclass: #StreamDeckObjectThatDividesByZeroWhileDrawingItself
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckObjectThatDividesByZeroWhileDrawingItself class' category: #StreamDeckFakes!
+StreamDeckObjectThatDividesByZeroWhileDrawingItself class
 	instanceVariableNames: ''!
 
 !classDefinition: #StreamDeckOfflineConnection category: #StreamDeckFakes!
@@ -262,6 +272,13 @@ proceedingInDebuggersWith: aValue
 	"Like someone who fixes what failed in the debugger and proceeds, so the expression that failed answers aValue."
 
 	^self new initializeProceedingInDebuggersWith: aValue! !
+
+!StreamDeckObjectThatDividesByZeroWhileDrawingItself methodsFor: 'drawing' stamp: 'CAP 10/Dec/2026, 2:01:19 am (UTC)'!
+drawOnStreamDeckKey: aStreamDeckKeyDisplay
+
+	"Like an object with a bug in how it draws itself on a key."
+
+	1 / 0! !
 
 !StreamDeckOfflineConnection methodsFor: 'reading' stamp: 'CAP 9/Dec/2026, 8:49:32 pm (UTC)'!
 read: aBody
