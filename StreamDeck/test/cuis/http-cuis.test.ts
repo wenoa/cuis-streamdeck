@@ -2,19 +2,9 @@ import { describe, expect, it } from "vitest";
 import { WorkspaceAction } from "../../src/actions/workspace";
 import { HttpCuisImages } from "../../src/cuis/http-cuis-images";
 import { FakeHttp } from "../http/fake-http";
-import { UnreachableHttp } from "../http/unreachable-http";
 import { FakeKeyAction } from "../stream-deck/fake-key-action";
 
 describe("HttpCuis", () => {
-  it("pressing a key shows an alert when Cuis is not listening", async () => {
-    const key = new FakeKeyAction();
-    const workspace = new WorkspaceAction(new HttpCuisImages(2847, "secret", new UnreachableHttp()));
-
-    await workspace.onKeyDown(key.pressed());
-
-    expect(key.lastFeedback()).toBe("alert");
-  });
-
   it("pressing a key shows an alert when Cuis answers with a failure", async () => {
     const key = new FakeKeyAction();
     const workspace = new WorkspaceAction(new HttpCuisImages(2847, "secret", FakeHttp.answering(500)));

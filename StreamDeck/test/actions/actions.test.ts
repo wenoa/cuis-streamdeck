@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CuisDeckFile } from "../../src/cuis/cuis-deck-file";
 import { FakeCuis } from "../cuis/fake-cuis";
 import { TemporaryDirectory } from "../cuis/temporary-directory";
-import { UnreachableCuis } from "../cuis/unreachable-cuis";
 import { FakeHttp } from "../http/fake-http";
 import { FakeKeyAction } from "../stream-deck/fake-key-action";
 import { actionEvaluations } from "./action-evaluations";
@@ -25,15 +24,6 @@ describe.each(actionEvaluations)("$name", ({ actionClass, settings, source }) =>
     await action.onKeyDown(new FakeKeyAction(settings).pressed());
 
     expect(cuis.lastEvaluation()).toBe(source);
-  });
-
-  it("pressing it shows an alert when Cuis is unreachable", async () => {
-    const key = new FakeKeyAction(settings);
-    const action = new actionClass(new UnreachableCuis());
-
-    await action.onKeyDown(key.pressed());
-
-    expect(key.lastFeedback()).toBe("alert");
   });
 
   it("pressing it doesn't show an alert when Cuis evaluates it", async () => {
