@@ -1,6 +1,6 @@
 'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 6:39:38 pm'!
 'Description '!
-!provides: 'StreamDeckTests' '0.1.1'!
+!provides: 'StreamDeckTests' '0.2.0'!
 !requires: 'StreamDeck' '0.1.1' '0.*.*'!
 !requires: 'StreamDeckFakes' '0.1.1' '0.*.*'!
 SystemOrganization addCategory: #StreamDeckTests!

@@ -1,6 +1,6 @@
 'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 6:39:38 pm'!
 'Description '!
-!provides: 'StreamDeck' '0.1.1'!
+!provides: 'StreamDeck' '0.2.0'!
 !requires: 'OSProcess' '1.37.0' '1.*.*'!
 !requires: 'Identities-UUID' '1.11.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
