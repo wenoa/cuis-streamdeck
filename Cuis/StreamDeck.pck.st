@@ -12,7 +12,7 @@ SystemOrganization addCategory: #StreamDeck!
 
 !classDefinition: #StreamDeckParser category: #'StreamDeck-Server'!
 Parser subclass: #StreamDeckParser
-	instanceVariableNames: 'variables'
+	instanceVariableNames: 'bindings'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'StreamDeck-Server'!
@@ -111,23 +111,36 @@ Evaluates closures in the user interface process, once it is in a safe state.
 That is where the code sent by the Stream Deck runs: windows open and dialogs ask as they would from a Workspace.!
 
 !StreamDeckParser methodsFor: 'initialization' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
-initializeResolvingVariablesIn: aDictionary
+initializeResolvingVariablesIn: someBindings
 
-	variables := aDictionary! !
+	bindings := someBindings! !
 
-!StreamDeckParser methodsFor: 'error correction' stamp: 'CAP 5/Dec/2026, 8:42:54 pm (UTC)'!
+!StreamDeckParser methodsFor: 'error correction' stamp: 'CAP 14/Dec/2026, 12:00:00 pm (UTC)'!
 correctVariable: proposedVariable interval: aSpot
 
-	proposedVariable first isLowercase ifTrue: [ variables at: proposedVariable ifAbsentPut: [ nil ] ].
+	^encoder
+		global: (bindings
+			bindingOf: proposedVariable
+			assigned: self isAssigning
+			ifNone: [ ^self notify: (self class unknownNameDescription: proposedVariable) at: aSpot first ])
+		name: proposedVariable! !
 
-	^(variables bindingOf: proposedVariable)
-		ifNil: [ super correctVariable: proposedVariable interval: aSpot ]
-		ifNotNil: [ :binding | encoder global: binding name: proposedVariable ]! !
+!StreamDeckParser methodsFor: 'error correction' stamp: 'CAP 14/Dec/2026, 12:00:00 pm (UTC)'!
+isAssigning
+
+	"The variable being corrected was just read, so the token that follows it says whether it is assigned."
+
+	^hereType == #leftArrow! !
 
 !StreamDeckParser class methodsFor: 'instance creation' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
-resolvingVariablesIn: aDictionary
+resolvingVariablesIn: someBindings
 
-	^self new initializeResolvingVariablesIn: aDictionary! !
+	^self new initializeResolvingVariablesIn: someBindings! !
+
+!StreamDeckParser class methodsFor: 'error descriptions' stamp: 'CAP 14/Dec/2026, 12:00:00 pm (UTC)'!
+unknownNameDescription: aName
+
+	^'Unknown name: ', aName! !
 
 !StreamDeckKeyDisplay methodsFor: 'responding' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
 answer: aWebRequest through: aStreamDeckServer
@@ -369,6 +382,11 @@ bind: anObject as: aName
 
 	bindings bind: anObject as: aName! !
 
+!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+unbind: anObject
+
+	bindings unbind: anObject! !
+
 !StreamDeckBindings methodsFor: 'initialization' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
 initialize
 
@@ -379,10 +397,23 @@ bind: anObject as: aName
 
 	objectsByName at: aName put: anObject! !
 
+!StreamDeckBindings methodsFor: 'binding' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+unbind: anObject
+
+	objectsByName keysAndValuesRemove: [ :aName :boundObject | boundObject == anObject ]! !
+
 !StreamDeckBindings methodsFor: 'evaluating' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
 parser
 
-	^StreamDeckParser resolvingVariablesIn: objectsByName! !
+	^StreamDeckParser resolvingVariablesIn: self! !
+
+!StreamDeckBindings methodsFor: 'evaluating' stamp: 'CAP 14/Dec/2026, 12:00:00 pm (UTC)'!
+bindingOf: aName assigned: isAssigned ifNone: aClosure
+
+	"Only code that assigns a variable name binds it; the compiler needs its binding before the assignment runs."
+
+	(isAssigned and: [ aName first isLowercase ]) ifTrue: [ objectsByName at: aName ifAbsentPut: [ nil ] ].
+	^(objectsByName bindingOf: aName) ifNil: aClosure! !
 
 !StreamDeckBindings methodsFor: 'printing' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
 jsonListing
@@ -476,6 +507,11 @@ bind: anObject as: aName
 
 	ThisServer bind: anObject as: aName! !
 
+!StreamDeckServer class methodsFor: 'variables' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+unbind: anObject
+
+	ThisServer unbind: anObject! !
+
 !StreamDeckServer class methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 11:04:06 pm (UTC)'!
 serving: aServer during: aClosure
 
@@ -545,6 +581,11 @@ do: aClosure
 sendToStreamDeckAs: aSymbol
 
 	StreamDeckServer bind: self as: aSymbol! !
+
+!Object methodsFor: '*StreamDeck' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+removeFromStreamDeck
+
+	StreamDeckServer unbind: self! !
 
 !Object methodsFor: '*StreamDeck' stamp: 'CAP 10/Dec/2026, 1:48:14 am (UTC)'!
 drawOnStreamDeckKey: aStreamDeckKeyDisplay

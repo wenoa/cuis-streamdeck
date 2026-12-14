@@ -196,8 +196,7 @@ startServerEvaluatingIn: aUserInterfaceProcess
 !StreamDeckServerTest methodsFor: 'running' stamp: 'CAP 4/Dec/2026, 10:36:13 pm (UTC)'!
 tearDown
 
-	Smalltalk removeKey: #StreamDeckProbe ifAbsent: [].
-	Undeclared removeKey: #StreamDeckProbe ifAbsent: []! !
+	Smalltalk removeKey: #StreamDeckProbe ifAbsent: []! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 10/Dec/2026, 2:02:52 am (UTC)'!
 testAKeyWhoseObjectFailsToBeEvaluatedIsDrawnAsTheObjectTheDebuggerProceedsWith
@@ -367,11 +366,15 @@ testCodeSentByStreamDeckWithAWrongTokenIsRejectedWithoutBeingEvaluated
 	self assert: (self responseToEvaluating: 'Smalltalk includesKey: #StreamDeckProbe') content equals: 'false'! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 1:31:46 am (UTC)'!
-testCodeThatAssignsAnUnregisteredCapitalizedNameDoesNotRegisterIt
+testCodeThatUsesACapitalizedNameThatDoesNotExistIsAnsweredWithAnErrorWithoutOpeningTheDebuggerAndWithoutKeepingItInUndeclared
 
-	self responseToEvaluating: 'StreamDeckProbe := 5'.
+	| response |
 
-	self assert: (self responseToEvaluating: 'StreamDeckProbe') content equals: 'nil'! !
+	response := self responseToEvaluating: 'StreamDeckProbe new'.
+
+	self assert: response code equals: 500.
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #().
+	self deny: (Undeclared includesKey: #StreamDeckProbe)! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 5/Dec/2026, 9:09:23 pm (UTC)'!
 testCodeThatAssignsAnUnregisteredLowercaseNameRegistersIt
@@ -389,7 +392,7 @@ testCodeThatAssignsAnUnregisteredLowercaseNameRegistersIt
 	self responseToEvaluating: 'five := 5'.
 
 	self assert: (self responseToEvaluating: 'five + 1') content equals: '6'.
-	self assert: (anotherWebServer post: 'five' to: '/evaluations' authorization: 'Bearer secret') content equals: 'nil'! !
+	self assert: (anotherWebServer post: 'five' to: '/evaluations' authorization: 'Bearer secret') code equals: 500! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Oct/2026, 9:01:42 pm (UTC)'!
 testEachMissingSettingsFileIsCreatedWithItsOwnToken
@@ -493,6 +496,53 @@ testTheBindingsOfStreamDeckAreListedInAlphabeticalOrderByNameWithThePrintStringO
 	self
 		assert: ((Json readFrom: response content readStream) collect: [ :variable | { variable at: 'name'. variable at: 'description' } ]) asArray
 		equals: #(#('greeting' '''hola''') #('three' '3'))! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+testAnObjectRemovedFromStreamDeckIsNoLongerListedByAnyOfTheNamesItWasSentAsWhileTheOtherObjectsStayListed
+
+	| greeting |
+
+	greeting := 'hola'.
+	greeting sendToStreamDeckAs: #greeting.
+	greeting sendToStreamDeckAs: #salute.
+	3 sendToStreamDeckAs: #three.
+
+	greeting removeFromStreamDeck.
+
+	self assert: self namesListedAsBindings equals: #('three')! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 14/Dec/2026, 12:00:00 pm (UTC)'!
+testTheDrawingOfAKeyWhoseObjectWasRemovedFromStreamDeckIsRejectedWithoutOpeningTheDebuggerAndTheNameItWasSentAsIsNeitherListedNorDeclared
+
+	| square response |
+
+	square := BorderedBoxMorph new.
+	square sendToStreamDeckAs: #square.
+	square removeFromStreamDeck.
+
+	response := self responseToDisplaying: 'square'.
+
+	self assert: response code equals: 500.
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #().
+	self assert: self namesListedAsBindings equals: #().
+	self deny: (Undeclared includesKey: #square)! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 14/Dec/2026, 12:00:00 pm (UTC)'!
+testTheCodeOfAKeyThatUsesTheNameOfAnObjectRemovedFromStreamDeckIsRejectedWithoutOpeningTheDebuggerAndThatNameIsNeitherListedNorDeclared
+
+	| square response |
+
+	square := BorderedBoxMorph new.
+	square sendToStreamDeckAs: #square.
+	square removeFromStreamDeck.
+
+	response := self responseToEvaluating: 'square rotateBy: 90 degreesToRadians'.
+
+	self assert: response code equals: 500.
+	self assert: (response content includesSubString: (StreamDeckParser unknownNameDescription: 'square')).
+	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #().
+	self assert: self namesListedAsBindings equals: #().
+	self deny: (Undeclared includesKey: #square)! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testTheDrawingOfAKeyRequestedWithAWrongTokenIsRejected
@@ -600,6 +650,11 @@ responseToDisplaying: anObjectSourceCode authenticatingWith: aToken
 		post: anObjectSourceCode asUtf8Bytes asString
 		to: '/displays'
 		authorization: 'Bearer ', aToken! !
+
+!StreamDeckServerTest methodsFor: 'variables' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+namesListedAsBindings
+
+	^((Json readFrom: self responseToListingBindings content readStream) collect: [ :binding | binding at: 'name' ]) asArray! !
 
 !StreamDeckServerTest methodsFor: 'variables' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 responseToListingBindings
