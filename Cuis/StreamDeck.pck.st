@@ -20,6 +20,16 @@ Parser subclass: #StreamDeckParser
 StreamDeckParser class
 	instanceVariableNames: ''!
 
+!classDefinition: #StreamDeckBindings category: #'StreamDeck-Server'!
+Object subclass: #StreamDeckBindings
+	instanceVariableNames: 'objectsByName'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeck-Server'!
+!classDefinition: 'StreamDeckBindings class' category: #'StreamDeck-Server'!
+StreamDeckBindings class
+	instanceVariableNames: ''!
+
 !classDefinition: #StreamDeckKeyDisplay category: #'StreamDeck-Server'!
 Object subclass: #StreamDeckKeyDisplay
 	instanceVariableNames: 'picture'
@@ -203,7 +213,7 @@ initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith
 	token := aToken.
 	evaluationProcess := aProcess.
 	webServer := aWebServer.
-	bindings := Dictionary new! !
+	bindings := StreamDeckBindings new! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
 answer: aWebRequest displaying: anObject
@@ -257,7 +267,7 @@ answerWithoutKeyPicture: aWebRequest
 evaluate: aSourceCode
 
 	^Compiler new
-		parser: (StreamDeckParser resolvingVariablesIn: bindings);
+		parser: bindings parser;
 		evaluate: aSourceCode
 		in: nil
 		to: nil
@@ -279,7 +289,7 @@ evaluateCodeFromRequest: aWebRequest answeringTheResultWith: anAnsweringClosure
 handleBindingsRequest: aWebRequest
 
 	^ self ifAuthenticated: aWebRequest do: [
-		self respondTo: aWebRequest withCode: 200 andContent: self bindingsListing asUtf8Bytes ]! !
+		self respondTo: aWebRequest withCode: 200 andContent: bindings jsonListing asUtf8Bytes ]! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:03:15 am (UTC)'!
 handleCodeEvaluationRequest: aWebRequest
@@ -354,21 +364,36 @@ whileTheStreamDeckWaits: anAnsweringClosure
 		on: SocketPrimitiveFailed
 		do: [ :closedConnection | closedConnection return: nil ]! !
 
-!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
-at: aName put: anObject
+!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+bind: anObject as: aName
 
-	bindings at: aName put: anObject! !
+	bindings bind: anObject as: aName! !
 
-!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 11/Dec/2026, 8:58:26 pm (UTC)'!
-bindingsListing
+!StreamDeckBindings methodsFor: 'initialization' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+initialize
+
+	objectsByName := Dictionary new! !
+
+!StreamDeckBindings methodsFor: 'binding' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+bind: anObject as: aName
+
+	objectsByName at: aName put: anObject! !
+
+!StreamDeckBindings methodsFor: 'evaluating' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+parser
+
+	^StreamDeckParser resolvingVariablesIn: objectsByName! !
+
+!StreamDeckBindings methodsFor: 'printing' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+jsonListing
 
 	"Each binding by its name, described by the printString of its object, in alphabetical order."
 
-	^Json render: ((bindings keys asSortedCollection: [ :aName :anotherName | aName asString <= anotherName asString ])
+	^Json render: ((objectsByName keys asSortedCollection: [ :aName :anotherName | aName asString <= anotherName asString ])
 		collect: [ :aName |
 			Dictionary new
 				at: 'name' put: aName asString;
-				at: 'description' put: (bindings at: aName) printString;
+				at: 'description' put: (objectsByName at: aName) printString;
 				yourself ]) asArray! !
 
 !StreamDeckServer class methodsFor: 'instance creation' stamp: 'CAP 12/Oct/2026, 12:11:08 am (UTC)'!
@@ -446,10 +471,10 @@ stopThisServer
 
 	ThisServer stop! !
 
-!StreamDeckServer class methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 11:02:59 pm (UTC)'!
-at: aName put: anObject
+!StreamDeckServer class methodsFor: 'variables' stamp: 'CAP 13/Dec/2026, 12:00:00 pm (UTC)'!
+bind: anObject as: aName
 
-	ThisServer at: aName put: anObject! !
+	ThisServer bind: anObject as: aName! !
 
 !StreamDeckServer class methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 11:04:06 pm (UTC)'!
 serving: aServer during: aClosure
@@ -519,7 +544,7 @@ do: aClosure
 !Object methodsFor: '*StreamDeck' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 sendToStreamDeckAs: aSymbol
 
-	StreamDeckServer at: aSymbol put: self! !
+	StreamDeckServer bind: self as: aSymbol! !
 
 !Object methodsFor: '*StreamDeck' stamp: 'CAP 10/Dec/2026, 1:48:14 am (UTC)'!
 drawOnStreamDeckKey: aStreamDeckKeyDisplay
