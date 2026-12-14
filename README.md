@@ -44,7 +44,11 @@ To change the port, edit the file and restart both.
 
 ## How do I work on it?
 
-The Cuis package is `Cuis/StreamDeck.pck.st`. Load it as above and save it from Installed Packages.
+The Cuis code is in three packages: `Cuis/StreamDeck.pck.st`, the one you install, and `Cuis/StreamDeckFakes.pck.st` and `Cuis/StreamDeckTests.pck.st`, which are only used to develop it. Load the tests, which bring the other two, and save each package from Installed Packages:
+
+```smalltalk
+Feature require: 'StreamDeckTests'
+```
 
 For the Stream Deck plugin, link it to Stream Deck in developer mode and leave it rebuilding on every change:
 

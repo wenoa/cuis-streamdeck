@@ -1,0 +1,307 @@
+'From Cuis7.9 [latest update: #8340] on 20 November 2026 at 6:01:10 pm'!
+'Description '!
+!provides: 'StreamDeckFakes' '0.1.1'!
+!requires: 'StreamDeck' '0.1.1' '0.*.*'!
+SystemOrganization addCategory: #StreamDeckFakes!
+
+
+!classDefinition: #StreamDeckInMemoryFile category: #StreamDeckFakes!
+Object subclass: #StreamDeckInMemoryFile
+	instanceVariableNames: 'contents exists readableByOthers contentsEverReadableByOthers'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckInMemoryFile class' category: #StreamDeckFakes!
+StreamDeckInMemoryFile class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckInMemoryFolder category: #StreamDeckFakes!
+Object subclass: #StreamDeckInMemoryFolder
+	instanceVariableNames: 'filesByName'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckInMemoryFolder class' category: #StreamDeckFakes!
+StreamDeckInMemoryFolder class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckInstantUserInterfaceProcess category: #StreamDeckFakes!
+Object subclass: #StreamDeckInstantUserInterfaceProcess
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckInstantUserInterfaceProcess class' category: #StreamDeckFakes!
+StreamDeckInstantUserInterfaceProcess class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckOfflineWebRequest category: #StreamDeckFakes!
+Object subclass: #StreamDeckOfflineWebRequest
+	instanceVariableNames: 'content headers response responseArrival'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckOfflineWebRequest class' category: #StreamDeckFakes!
+StreamDeckOfflineWebRequest class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckOfflineWebResponse category: #StreamDeckFakes!
+Object subclass: #StreamDeckOfflineWebResponse
+	instanceVariableNames: 'code content'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckOfflineWebResponse class' category: #StreamDeckFakes!
+StreamDeckOfflineWebResponse class
+	instanceVariableNames: ''!
+
+!classDefinition: #StreamDeckOfflineWebServer category: #StreamDeckFakes!
+Object subclass: #StreamDeckOfflineWebServer
+	instanceVariableNames: 'actionsByPath listenerPort listenerInterface'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckOfflineWebServer class' category: #StreamDeckFakes!
+StreamDeckOfflineWebServer class
+	instanceVariableNames: ''!
+
+
+!StreamDeckInMemoryFile commentStamp: '<historical>'!
+Behaves like a FileEntry in the tests, holding its contents in memory.
+
+Like a FileEntry, it can be read by others when it is created, until it is made readable only by its owner. It keeps everything written to it while others could read it, which is how the tests know that a token was never exposed.!
+
+!StreamDeckInMemoryFolder commentStamp: '<historical>'!
+Behaves like a DirectoryEntry in the tests, holding its files in memory.
+
+Like a DirectoryEntry, #// answers the file with that name, a missing one if nothing was written to it yet.!
+
+!StreamDeckInstantUserInterfaceProcess commentStamp: '<historical>'!
+Evaluates closures right away, in the process that asks for it.
+
+Behaves like StreamDeckUserInterfaceProcess in the tests, without waiting for the user interface.!
+
+!StreamDeckOfflineWebRequest commentStamp: '<historical>'!
+Behaves like WebRequest in the tests.
+
+Its content is the body as it arrives over the network, one character per byte, and it keeps the response it is answered with. An evaluation in the user interface process answers later, so #response waits up to two seconds for it.!
+
+!StreamDeckOfflineWebResponse commentStamp: '<historical>'!
+The response a StreamDeckOfflineWebRequest was answered with: its code and its content, as a WebResponse holds them.!
+
+!StreamDeckOfflineWebServer commentStamp: '<historical>'!
+Behaves like WebServer in the tests, answering only the messages StreamDeckServer sends to it, without opening any socket.
+
+Requests are delivered with #post:to:authorization:, which answers the response.!
+
+!StreamDeckInMemoryFile methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 5:43:41 pm (UTC)'!
+appendStreamDo: aClosure
+
+	| appended |
+
+	appended := String streamContents: aClosure.
+	exists := true.
+	contents := contents, appended.
+	self noteWritten: appended! !
+
+!StreamDeckInMemoryFile methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 1:50:04 am (UTC)'!
+fileContents
+
+	^contents! !
+
+!StreamDeckInMemoryFile methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 5:43:41 pm (UTC)'!
+fileContents: aString
+
+	"Like FileEntry, the file is created anew, so it is readable by others again."
+
+	exists := true.
+	readableByOthers := true.
+	contents := aString.
+	self noteWritten: aString! !
+
+!StreamDeckInMemoryFile methodsFor: 'initialization' stamp: 'CAP 11/Oct/2026, 5:43:41 pm (UTC)'!
+initializeContaining: aString existing: isExisting readableByOthers: isReadableByOthers everReadableByOthers: someContents
+
+	contents := aString.
+	exists := isExisting.
+	readableByOthers := isReadableByOthers.
+	contentsEverReadableByOthers := someContents! !
+
+!StreamDeckInMemoryFile methodsFor: 'testing' stamp: 'CAP 11/Oct/2026, 5:10:53 pm (UTC)'!
+exists
+
+	^exists! !
+
+!StreamDeckInMemoryFile methodsFor: 'permissions' stamp: 'CAP 11/Oct/2026, 5:10:53 pm (UTC)'!
+beReadableOnlyByOwner
+
+	readableByOthers := false! !
+
+!StreamDeckInMemoryFile methodsFor: 'permissions' stamp: 'CAP 11/Oct/2026, 5:43:41 pm (UTC)'!
+contentsEverReadableByOthers
+
+	"Everything written to me while anybody but my owner could read me."
+
+	^contentsEverReadableByOthers! !
+
+!StreamDeckInMemoryFile methodsFor: 'permissions' stamp: 'CAP 11/Oct/2026, 5:43:41 pm (UTC)'!
+noteWritten: someContents
+
+	readableByOthers ifTrue: [ contentsEverReadableByOthers := contentsEverReadableByOthers, someContents ]! !
+
+!StreamDeckInMemoryFile class methodsFor: 'instance creation' stamp: 'CAP 11/Oct/2026, 5:43:41 pm (UTC)'!
+missing
+
+	^self new initializeContaining: '' existing: false readableByOthers: true everReadableByOthers: ''! !
+
+!StreamDeckInMemoryFolder methodsFor: 'initialization' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+initializeHolding: aDictionaryOfFiles
+
+	filesByName := aDictionaryOfFiles! !
+
+!StreamDeckInMemoryFolder methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+// aFileName
+
+	^filesByName at: aFileName ifAbsentPut: [ StreamDeckInMemoryFile missing ]! !
+
+!StreamDeckInMemoryFolder class methodsFor: 'instance creation' stamp: 'CAP 11/Oct/2026, 1:50:04 am (UTC)'!
+empty
+
+	^self new initializeHolding: Dictionary new! !
+
+!StreamDeckInstantUserInterfaceProcess methodsFor: 'evaluating' stamp: 'CAP 5/Oct/2026, 3:47:43 am (UTC)'!
+do: aClosure
+
+	aClosure value! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'initialization' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+initializeCarrying: aBody withHeaders: aDictionaryOfHeaders answeredThrough: aSemaphore
+
+	content := aBody.
+	headers := aDictionaryOfHeaders.
+	responseArrival := aSemaphore! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+content
+
+	^content! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+headerAt: aHeaderName
+
+	^headers at: aHeaderName ifAbsent: [ '' ]! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'responding' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+answer: aResponse
+
+	response := aResponse.
+	responseArrival signal! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'responding' stamp: 'CAP 11/Oct/2026, 9:52:39 pm (UTC)'!
+bytesSentFor: aStringOrBytes
+
+	"Like WebRequest, a text is sent with one byte per character, whatever encoding it has inside the image."
+
+	^ByteArray withAll: (aStringOrBytes asArray collect: [ :each | each asInteger ])! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'responding' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+response
+
+	"An evaluation in the user interface process is answered later, from that process."
+
+	(responseArrival waitTimeoutMSecs: 2000) ifTrue: [ ^StreamDeckOfflineWebResponse code: 0 content: 'No response' ].
+
+	^response! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'responding' stamp: 'CAP 11/Oct/2026, 9:51:27 pm (UTC)'!
+send200Response: aString
+
+	"Like WebRequest, the answer travels encoded as UTF-8, so it arrives with one character per byte."
+
+	self answer: (StreamDeckOfflineWebResponse code: 200 content: aString asUtf8Bytes asString)! !
+
+!StreamDeckOfflineWebRequest methodsFor: 'responding' stamp: 'CAP 11/Oct/2026, 9:52:39 pm (UTC)'!
+sendResponseCode: aCode content: aStringOrBytes type: aContentType close: aBoolean
+
+	self answer: (StreamDeckOfflineWebResponse code: aCode content: (self bytesSentFor: aStringOrBytes) asString)! !
+
+!StreamDeckOfflineWebRequest class methodsFor: 'instance creation' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+carrying: aBody authorizedWith: anAuthorization
+
+	^self new
+		initializeCarrying: aBody
+		withHeaders: (Dictionary new at: 'Authorization' put: anAuthorization; yourself)
+		answeredThrough: Semaphore new! !
+
+!StreamDeckOfflineWebResponse methodsFor: 'initialization' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+initializeCode: aCode content: aString
+
+	code := aCode.
+	content := aString! !
+
+!StreamDeckOfflineWebResponse methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+code
+
+	^code! !
+
+!StreamDeckOfflineWebResponse methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+content
+
+	^content! !
+
+!StreamDeckOfflineWebResponse class methodsFor: 'instance creation' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+code: aCode content: aString
+
+	^self new initializeCode: aCode content: aString! !
+
+!StreamDeckOfflineWebServer methodsFor: 'initialization' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+initializeServing: aDictionaryOfActionsByPath
+
+	actionsByPath := aDictionaryOfActionsByPath! !
+
+!StreamDeckOfflineWebServer methodsFor: 'serving' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+addService: aPath action: aClosure
+
+	actionsByPath at: aPath put: aClosure! !
+
+!StreamDeckOfflineWebServer methodsFor: 'serving' stamp: 'CAP 11/Oct/2026, 9:48:43 pm (UTC)'!
+listenOn: aPortNumber interface: anInterfaceAddress
+
+	"Nothing is opened: the port and the interface are only noted, and requests arrive through #post:to:authorization:."
+
+	listenerPort := aPortNumber.
+	listenerInterface := anInterfaceAddress! !
+
+!StreamDeckOfflineWebServer methodsFor: 'requesting' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+deliver: aRequest to: aPath
+
+	(actionsByPath at: aPath) value: aRequest! !
+
+!StreamDeckOfflineWebServer methodsFor: 'requesting' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
+post: aBody to: aPath authorization: anAuthorization
+
+	| request |
+
+	request := StreamDeckOfflineWebRequest carrying: aBody authorizedWith: anAuthorization.
+	self deliver: request to: aPath.
+
+	^request response! !
+
+!StreamDeckOfflineWebServer methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 9:48:43 pm (UTC)'!
+listenerInterface
+
+	"Like WebServer, nil until it is told to listen."
+
+	^listenerInterface! !
+
+!StreamDeckOfflineWebServer methodsFor: 'accessing' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
+listenerPort
+
+	"Like WebServer, nil until it is told to listen."
+
+	^listenerPort! !
+
+!StreamDeckOfflineWebServer class methodsFor: 'instance creation' stamp: 'CAP 11/Oct/2026, 5:43:41 pm (UTC)'!
+withoutServices
+
+	^self new initializeServing: Dictionary new! !
