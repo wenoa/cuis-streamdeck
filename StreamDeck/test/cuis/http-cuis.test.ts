@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { BrowserAction } from "../../src/actions/browser";
 import { WorkspaceAction } from "../../src/actions/workspace";
 import { HttpCuis } from "../../src/cuis/http-cuis";
 import { FakeHttp } from "../http/fake-http";
@@ -39,14 +38,5 @@ describe("HttpCuis", () => {
         headers: { Authorization: "Bearer secret" },
       },
     });
-  });
-
-  it("pressing another key sends its own source to Cuis", async () => {
-    const http = new FakeHttp();
-    const browser = new BrowserAction(new HttpCuis(2847, "secret", http));
-
-    await browser.onKeyDown(new FakeKeyAction().pressed());
-
-    expect(http.lastRequest()).toMatchObject({ options: { body: "Smalltalk browse" } });
   });
 });

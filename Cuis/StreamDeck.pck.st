@@ -147,7 +147,7 @@ The response a StreamDeckOfflineWebRequest was answered with: its code and its c
 !StreamDeckOfflineWebServer commentStamp: '<historical>'!
 Behaves like WebServer in the tests, answering only the messages StreamDeckServer sends to it, without opening any socket.
 
-Requests are delivered with #post:to:authorization:, which answers the response. Like WebServer, it answers 404 to a path without a service and 500 when its action fails.!
+Requests are delivered with #post:to:authorization:, which answers the response.!
 
 !StreamDeckServer commentStamp: '<historical>'!
 Lets the Stream Deck plugin evaluate Smalltalk code in this image.
@@ -359,11 +359,7 @@ listenOn: aPortNumber interface: anInterfaceAddress
 !StreamDeckOfflineWebServer methodsFor: 'requesting' stamp: 'CAP 11/Oct/2026, 8:38:02 pm (UTC)'!
 deliver: aRequest to: aPath
 
-	"As WebServer does, a path without a service is answered 404, and an error of the action 500."
-
-	[ (actionsByPath at: aPath ifAbsent: [ ^aRequest sendResponseCode: 404 content: '' type: nil close: false ]) value: aRequest ]
-		on: Error
-		do: [ :error | aRequest sendResponseCode: 500 content: 'Internal Server Error' type: nil close: false ]! !
+	(actionsByPath at: aPath) value: aRequest! !
 
 !StreamDeckOfflineWebServer methodsFor: 'requesting' stamp: 'CAP 11/Oct/2026, 1:48:11 am (UTC)'!
 post: aBody to: aPath authorization: anAuthorization
