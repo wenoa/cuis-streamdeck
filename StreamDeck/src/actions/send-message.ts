@@ -1,6 +1,6 @@
-import { action, KeyAction, WillAppearEvent } from "@elgato/streamdeck";
+import { action, DidReceiveSettingsEvent, KeyAction, WillAppearEvent } from "@elgato/streamdeck";
 import { CuisAction } from "./cuis-action";
-import { IncompleteCode, MessageToAnObject } from "./key-code";
+import { BoundObject, ChosenObject, IncompleteCode, NoObjectChosen } from "./key-code";
 import { KeySettings } from "./key-settings";
 
 type SendMessageSettings = KeySettings & {
@@ -11,11 +11,28 @@ type SendMessageSettings = KeySettings & {
 @action({ UUID: "studio.wenoa.cuis.send-message" })
 export class SendMessageAction extends CuisAction<SendMessageSettings> {
   override async onWillAppear({ action, payload }: WillAppearEvent<SendMessageSettings>) {
+    await this.showObjectOn(action, payload.settings);
+  }
+
+  // The settings panel changed the settings of the key, maybe choosing another object.
+  override async onDidReceiveSettings({ action, payload }: DidReceiveSettingsEvent<SendMessageSettings>) {
+    await this.showObjectOn(action, payload.settings);
+  }
+
+  private async showObjectOn(action: WillAppearEvent<SendMessageSettings>["action"], settings: SendMessageSettings) {
     // The manifest only puts Send Message on keys, never on dials or infobars.
-    await this.codeOf(payload.settings).showDrawingOn(
+    await this.objectOf(settings).showDrawingOn(
       action as KeyAction<SendMessageSettings>,
-      this.images.listeningOnThePortOf(payload.settings),
+      this.images.listeningOnThePortOf(settings),
     );
+  }
+
+  private objectOf({ object = "" }: SendMessageSettings): ChosenObject {
+    if (object.trim() === "") {
+      return new NoObjectChosen();
+    }
+
+    return new BoundObject(object);
   }
 
   protected source({ object, message }: SendMessageSettings) {
@@ -23,12 +40,12 @@ export class SendMessageAction extends CuisAction<SendMessageSettings> {
   }
 
   protected override codeOf(settings: SendMessageSettings) {
-    const { object = "", message = "" } = settings;
+    const { message = "" } = settings;
 
-    if (object.trim() === "" || message.trim() === "") {
+    if (message.trim() === "") {
       return new IncompleteCode();
     }
 
-    return new MessageToAnObject(object, this.source(settings));
+    return this.objectOf(settings).sending(this.source(settings));
   }
 }

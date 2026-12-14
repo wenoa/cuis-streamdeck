@@ -1,3 +1,4 @@
+import { Binding } from "../../src/cuis/binding";
 import { Http } from "../../src/http/http";
 
 export class FakeHttp implements Http {
@@ -12,7 +13,12 @@ export class FakeHttp implements Http {
     return new FakeHttp(200, picture);
   }
 
-  constructor(private status = 200, private picture: string | null = null) {
+  // Cuis answers the list of the bindings of Stream Deck with these ones.
+  static listing(bindings: Binding[]) {
+    return new FakeHttp(200, JSON.stringify(bindings));
+  }
+
+  constructor(private status = 200, private body: string | null = null) {
   }
 
   async send(url: string, options: RequestInit) {
@@ -21,7 +27,7 @@ export class FakeHttp implements Http {
       options,
     });
 
-    return new Response(url.endsWith("/displays") ? this.picture : null, { status: this.status });
+    return new Response(this.body, { status: this.status });
   }
 
   lastRequest() {

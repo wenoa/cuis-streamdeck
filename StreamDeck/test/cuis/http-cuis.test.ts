@@ -4,6 +4,7 @@ import { WorkspaceAction } from "../../src/actions/workspace";
 import { HttpCuisImages } from "../../src/cuis/http-cuis-images";
 import { FakeHttp } from "../http/fake-http";
 import { FakeKeyAction } from "../stream-deck/fake-key-action";
+import { FakeKeySettingsPanel } from "../stream-deck/fake-key-settings-panel";
 
 const clockPicture = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -115,5 +116,47 @@ describe("HttpCuis", () => {
         body: "clock",
       },
     ]);
+  });
+
+  it("the settings panel of a key shows the bindings of Stream Deck that Cuis lists, with their descriptions", async () => {
+    const panel = new FakeKeySettingsPanel();
+    const images = new HttpCuisImages(2847, "secret", FakeHttp.listing([
+      {
+        name: "clock",
+        description: "a BorderedBoxMorph",
+      },
+      {
+        name: "three",
+        description: "3",
+      },
+    ]));
+
+    await images.listeningOnThePortOf({ port: "2900" }).tellBindingsTo(panel);
+
+    expect(panel.shownBindings()).toEqual([
+      {
+        name: "clock",
+        description: "a BorderedBoxMorph",
+      },
+      {
+        name: "three",
+        description: "3",
+      },
+    ]);
+  });
+
+  it("the bindings of Stream Deck are asked to the Cuis image on the port of the key, with the token", async () => {
+    const http = FakeHttp.listing([]);
+
+    await new HttpCuisImages(2847, "secret", http).listeningOnThePortOf({ port: "2900" }).tellBindingsTo(new FakeKeySettingsPanel());
+
+    expect(http.lastRequest()).toEqual({
+      url: "http://127.0.0.1:2900/bindings",
+      options: {
+        method: "POST",
+        body: "",
+        headers: { Authorization: "Bearer secret" },
+      },
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { KeyDownEvent, WillAppearEvent } from "@elgato/streamdeck";
+import { DidReceiveSettingsEvent, KeyDownEvent, WillAppearEvent } from "@elgato/streamdeck";
 
 type KeySettings = KeyDownEvent["payload"]["settings"];
 
@@ -40,5 +40,15 @@ export class FakeKeyAction<TSettings extends KeySettings> implements Partial<Key
       action: this,
       payload: { settings: this.settings },
     } as unknown as WillAppearEvent<TSettings>;
+  }
+
+  // The settings panel of the key changed its settings to these ones.
+  changedTo(settings: TSettings) {
+    this.settings = settings;
+
+    return {
+      action: this,
+      payload: { settings: this.settings },
+    } as unknown as DidReceiveSettingsEvent<TSettings>;
   }
 }

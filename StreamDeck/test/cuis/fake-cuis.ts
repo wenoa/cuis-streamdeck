@@ -21,6 +21,9 @@ export class FakeCuis implements Cuis, CuisImages {
   async tellDefaultPortTo() {
   }
 
+  async tellBindingsTo() {
+  }
+
   async evaluate(source: string) {
     this.lastEvaluatedSource = source;
 

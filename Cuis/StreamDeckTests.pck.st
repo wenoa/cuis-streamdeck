@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 5:28:26 pm'!
+'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 6:39:38 pm'!
 'Description '!
 !provides: 'StreamDeckTests' '0.1.1'!
 !requires: 'StreamDeck' '0.1.1' '0.*.*'!
@@ -77,7 +77,7 @@ testRestartedServerAcceptsTheTokenItsSettingsFileHasWhenRestarted
 
 	self assert: (self contentOfPosting: '3 + 4' to: webServer authorizedWith: 'new-secret') equals: '7'! !
 
-!StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:24:32 pm (UTC)'!
+!StreamDeckServerIntegrationTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testRestartedServerStillEvaluatesCodeUsingAVariableRegisteredBeforeTheRestart
 
 	| streamDeckServer |
@@ -213,7 +213,7 @@ testAKeyWhoseObjectFailsToBeEvaluatedIsDrawnAsTheObjectTheDebuggerProceedsWith
 	self assert: response code equals: 200.
 	self assert: ((self pictureIn: response content) colorAt: 72@72) equals: Color red! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:20:28 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testARegisteredMorphMuchWiderThanTheKeyIsDrawnReducedToFitWholeWithItsBlueBottomRightCornerOnTheKey
 
 	"The 1200 by 600 box, more than four times as wide as the key, its blue corner beyond that, is drawn 144 by 72, vertically centered from row 36, so its blue 100 by 100 corner falls between 132@96 and 144@108."
@@ -232,7 +232,7 @@ testARegisteredMorphMuchWiderThanTheKeyIsDrawnReducedToFitWholeWithItsBlueBottom
 
 	self assert: (drawing colorAt: 138@102) equals: Color blue! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testAnObjectThatIsNotAMorphIsAnsweredWithoutADrawing
 
 	| response |
@@ -244,8 +244,8 @@ testAnObjectThatIsNotAMorphIsAnsweredWithoutADrawing
 	self assert: response code equals: 204.
 	self assert: response content isEmpty! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:24:32 pm (UTC)'!
-testCodeSentByStreamDeckCanUseAnObjectAddedToStreamDeckByTheNameItWasAddedAs
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:26 pm (UTC)'!
+testCodeSentByStreamDeckCanUseAnObjectSentToStreamDeckByTheNameItWasSentAs
 
 	3 sendToStreamDeckAs: #three.
 
@@ -417,7 +417,7 @@ testErrorDescriptionIsAnsweredAsUtf8
 
 	self assert: response content asByteArray equals: 'Error: Costo: 5 €' asUtf8Bytes! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:24:24 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testRegisteringAnExistingVariableReplacesItsObject
 
 	3 sendToStreamDeckAs: #number.
@@ -465,7 +465,36 @@ testServerCreatedFromASettingsFileListensOnTheSpecifiedPortAndRequiresTheSpecifi
 	self assert: offlineWebServer listenerPort equals: 5001.
 	self assert: (self responseToEvaluating: '3 + 4' authenticatingWith: 'file-secret') content equals: '7'! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 9:39:30 pm (UTC)'!
+testTheBindingsOfStreamDeckAreListedAsUtf8
+
+	| response |
+
+	'Costo: 5 €' sendToStreamDeckAs: #price.
+
+	response := self responseToListingBindings.
+
+	self assert: response code equals: 200.
+	self
+		assert: ((Json readFrom: (UnicodeString fromUtf8Bytes: response content asByteArray) readStream) first at: 'description')
+		equals: '''Costo: 5 €'''! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:26 pm (UTC)'!
+testTheBindingsOfStreamDeckAreListedInAlphabeticalOrderByNameWithThePrintStringOfTheirObjectAsDescription
+
+	| response |
+
+	3 sendToStreamDeckAs: #three.
+	'hola' sendToStreamDeckAs: #greeting.
+
+	response := self responseToListingBindings.
+
+	self assert: response code equals: 200.
+	self
+		assert: ((Json readFrom: response content readStream) collect: [ :variable | { variable at: 'name'. variable at: 'description' } ]) asArray
+		equals: #(#('greeting' '''hola''') #('three' '3'))! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testTheDrawingOfAKeyRequestedWithAWrongTokenIsRejected
 
 	BorderedBoxMorph new sendToStreamDeckAs: #clock.
@@ -483,7 +512,7 @@ testTheDrawingOfAKeyWhoseObjectFailsToBeEvaluatedIsAnsweredWithTheErrorDescripti
 	self assert: response content equals: 'ZeroDivide'.
 	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #('ZeroDivide')! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testTheDrawingOfAKeyWhoseObjectFailsToDrawItselfIsAnsweredWithTheErrorDescriptionWhenTheDebuggerIsAbandoned
 
 	| response |
@@ -507,7 +536,7 @@ testTheDrawingOfAKeyWhoseObjectIsWrittenWithASyntaxErrorIsAnsweredWithTheSyntaxE
 	self assert: response content equals: 'SyntaxErrorNotification: 3 +Argument expected ->'.
 	self assert: userInterfaceProcess debuggedFailureDescriptions equals: #()! !
 
-!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 6:25:26 pm (UTC)'!
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testTheDrawingOfARegisteredMorphIsAnsweredInASingleLine
 
 	| clock response |
@@ -520,6 +549,13 @@ testTheDrawingOfARegisteredMorphIsAnsweredInASingleLine
 
 	self assert: (self pictureIn: response content) extent equals: 144@144.
 	self deny: (response content anySatisfy: [ :character | character isLineSeparator ])! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:26 pm (UTC)'!
+testTheListOfTheBindingsOfStreamDeckRequestedWithAWrongTokenIsRejected
+
+	3 sendToStreamDeckAs: #three.
+
+	self assert: (self responseToListingBindingsAuthenticatingWith: 'wrong') code equals: 401! !
 
 !StreamDeckServerTest methodsFor: 'evaluating' stamp: 'CAP 5/Oct/2026, 3:24:09 am (UTC)'!
 responseToEvaluating: aSourceCode
@@ -563,4 +599,17 @@ responseToDisplaying: anObjectSourceCode authenticatingWith: aToken
 	^offlineWebServer
 		post: anObjectSourceCode asUtf8Bytes asString
 		to: '/displays'
+		authorization: 'Bearer ', aToken! !
+
+!StreamDeckServerTest methodsFor: 'variables' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
+responseToListingBindings
+
+	^self responseToListingBindingsAuthenticatingWith: 'secret'! !
+
+!StreamDeckServerTest methodsFor: 'variables' stamp: 'CAP 11/Dec/2026, 8:58:26 pm (UTC)'!
+responseToListingBindingsAuthenticatingWith: aToken
+
+	^offlineWebServer
+		post: ''
+		to: '/bindings'
 		authorization: 'Bearer ', aToken! !

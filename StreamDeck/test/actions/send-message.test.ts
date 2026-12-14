@@ -37,11 +37,32 @@ describe("SendMessageAction", () => {
       expect(key.lastImage()).toBe(clockPicture);
     });
 
-    describe("and the key has no message", () => {
-      it("shows the icon of the action without an alert and without asking Cuis anything", async () => {
+    describe("and the key has no message yet", () => {
+      it("shows the drawing Cuis answers for its object", async () => {
         const key = new FakeKeyAction({
           object: "clock",
           message: "",
+        });
+        const http = FakeHttp.drawing(clockPicture);
+        const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
+
+        await sendMessage.onWillAppear(key.appeared());
+
+        expect(http.sentRequests()).toEqual([
+          {
+            url: "http://127.0.0.1:2847/displays",
+            body: "clock",
+          },
+        ]);
+        expect(key.lastImage()).toBe(clockPicture);
+      });
+    });
+
+    describe("and the key has no object", () => {
+      it("shows the icon of the action without an alert and without asking Cuis anything", async () => {
+        const key = new FakeKeyAction({
+          object: "",
+          message: "turnRed",
         });
         const http = FakeHttp.drawing(clockPicture);
         const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
@@ -52,6 +73,30 @@ describe("SendMessageAction", () => {
         expect(key.lastFeedback()).toBe("");
         expect(http.sentRequests()).toEqual([]);
       });
+    });
+  });
+
+  describe("when the object of its key is chosen in the settings panel", () => {
+    it("shows the drawing Cuis answers for that object", async () => {
+      const key = new FakeKeyAction({
+        object: "",
+        message: "",
+      });
+      const http = FakeHttp.drawing(clockPicture);
+      const sendMessage = new SendMessageAction(new HttpCuisImages(2847, "secret", http));
+
+      await sendMessage.onDidReceiveSettings(key.changedTo({
+        object: "clock",
+        message: "",
+      }));
+
+      expect(http.sentRequests()).toEqual([
+        {
+          url: "http://127.0.0.1:2847/displays",
+          body: "clock",
+        },
+      ]);
+      expect(key.lastImage()).toBe(clockPicture);
     });
   });
 

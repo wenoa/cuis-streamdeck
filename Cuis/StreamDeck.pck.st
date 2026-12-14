@@ -1,11 +1,11 @@
-'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 5:28:26 pm'!
+'From Cuis7.9 [latest update: #8340] on 11 December 2026 at 6:39:38 pm'!
 'Description '!
 !provides: 'StreamDeck' '0.1.1'!
-!requires: 'Graphics-Files-Additional' '1.30.0' '1.*.*'!
+!requires: 'OSProcess' '1.37.0' '1.*.*'!
 !requires: 'Identities-UUID' '1.11.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
 !requires: 'JSON' '1.29.0' '1.*.*'!
-!requires: 'OSProcess' '1.37.0' '1.*.*'!
+!requires: 'Graphics-Files-Additional' '1.30.0' '1.*.*'!
 SystemOrganization addCategory: #'StreamDeck-Server'!
 SystemOrganization addCategory: #StreamDeck!
 
@@ -52,7 +52,7 @@ StreamDeckNoKeyPicture class
 
 !classDefinition: #StreamDeckServer category: #'StreamDeck-Server'!
 Object subclass: #StreamDeckServer
-	instanceVariableNames: 'interfaceAddress token evaluationProcess webServer variables portNumber'
+	instanceVariableNames: 'interfaceAddress token evaluationProcess webServer bindings portNumber'
 	classVariableNames: 'ThisServer'
 	poolDictionaries: ''
 	category: 'StreamDeck-Server'!
@@ -195,7 +195,7 @@ answer: aWebRequest through: aStreamDeckServer
 
 	aStreamDeckServer answerWithoutKeyPicture: aWebRequest! !
 
-!StreamDeckServer methodsFor: 'initialization' stamp: 'CAP 6/Dec/2026, 4:39:41 am (UTC)'!
+!StreamDeckServer methodsFor: 'initialization' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith: aToken evaluatingIn: aProcess servingWith: aWebServer
 
 	portNumber := aPortNumber.
@@ -203,7 +203,7 @@ initializeAtPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith
 	token := aToken.
 	evaluationProcess := aProcess.
 	webServer := aWebServer.
-	variables := Dictionary new! !
+	bindings := Dictionary new! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:04:49 am (UTC)'!
 answer: aWebRequest displaying: anObject
@@ -253,11 +253,11 @@ answerWithoutKeyPicture: aWebRequest
 
 	self whileTheStreamDeckWaits: [ self respondTo: aWebRequest withCode: 204 andContent: '' ]! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 4/Dec/2026, 10:18:48 pm (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 evaluate: aSourceCode
 
 	^Compiler new
-		parser: (StreamDeckParser resolvingVariablesIn: variables);
+		parser: (StreamDeckParser resolvingVariablesIn: bindings);
 		evaluate: aSourceCode
 		in: nil
 		to: nil
@@ -274,6 +274,12 @@ evaluateCodeFromRequest: aWebRequest answeringTheResultWith: anAnsweringClosure
 	sourceCode := UnicodeString fromUtf8Bytes: aWebRequest content asByteArray.
 
 	^ evaluationProcess do: [ self answer: aWebRequest evaluating: sourceCode answeringTheResultWith: anAnsweringClosure ]! !
+
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 11/Dec/2026, 9:39:16 pm (UTC)'!
+handleBindingsRequest: aWebRequest
+
+	^ self ifAuthenticated: aWebRequest do: [
+		self respondTo: aWebRequest withCode: 200 andContent: self bindingsListing asUtf8Bytes ]! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 2:03:15 am (UTC)'!
 handleCodeEvaluationRequest: aWebRequest
@@ -320,7 +326,7 @@ restartWith: aSettingsFile
 
 	aSettingsFile restart: self! !
 
-!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 10/Dec/2026, 1:48:14 am (UTC)'!
+!StreamDeckServer methodsFor: 'serving' stamp: 'CAP 11/Dec/2026, 8:58:26 pm (UTC)'!
 start
 
 	webServer
@@ -329,6 +335,9 @@ start
 	webServer
 		addService: '/displays'
 		action: [ :aWebRequest | self handleDisplayRequest: aWebRequest ].
+	webServer
+		addService: '/bindings'
+		action: [ :aWebRequest | self handleBindingsRequest: aWebRequest ].
 	webServer listenOn: portNumber interface: interfaceAddress! !
 
 !StreamDeckServer methodsFor: 'serving' stamp: 'CAP 12/Oct/2026, 1:20:07 am (UTC)'!
@@ -345,10 +354,22 @@ whileTheStreamDeckWaits: anAnsweringClosure
 		on: SocketPrimitiveFailed
 		do: [ :closedConnection | closedConnection return: nil ]! !
 
-!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 5/Dec/2026, 8:42:37 pm (UTC)'!
+!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 at: aName put: anObject
 
-	variables at: aName put: anObject! !
+	bindings at: aName put: anObject! !
+
+!StreamDeckServer methodsFor: 'variables' stamp: 'CAP 11/Dec/2026, 8:58:26 pm (UTC)'!
+bindingsListing
+
+	"Each binding by its name, described by the printString of its object, in alphabetical order."
+
+	^Json render: ((bindings keys asSortedCollection: [ :aName :anotherName | aName asString <= anotherName asString ])
+		collect: [ :aName |
+			Dictionary new
+				at: 'name' put: aName asString;
+				at: 'description' put: (bindings at: aName) printString;
+				yourself ]) asArray! !
 
 !StreamDeckServer class methodsFor: 'instance creation' stamp: 'CAP 12/Oct/2026, 12:11:08 am (UTC)'!
 atPort: aPortNumber onInterface: anInterfaceAddress authenticatingWith: aToken evaluatingIn: aProcess servingWith: aWebServer
@@ -383,10 +404,10 @@ unload
 
 	self stopThisServer! !
 
-!StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 6/Dec/2026, 4:28:33 am (UTC)'!
+!StreamDeckServer class methodsFor: 'system startup' stamp: 'CAP 11/Dec/2026, 9:39:16 pm (UTC)'!
 restartThisServer
 
-	"The settings file is read again, so a token the Stream Deck plugin regenerated is taken. The variables of the server are kept."
+	"The settings file is read again, so a token the Stream Deck plugin regenerated is taken. The bindings of the server are kept."
 
 	Socket initializeNetwork.
 	ThisServer restartWith: self settingsFile! !
@@ -495,15 +516,15 @@ do: aClosure
 
 	UISupervisor whenUIinSafeState: aClosure! !
 
+!Object methodsFor: '*StreamDeck' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
+sendToStreamDeckAs: aSymbol
+
+	StreamDeckServer at: aSymbol put: self! !
+
 !Object methodsFor: '*StreamDeck' stamp: 'CAP 10/Dec/2026, 1:48:14 am (UTC)'!
 drawOnStreamDeckKey: aStreamDeckKeyDisplay
 
 	"An object draws nothing on a Stream Deck key unless it says how it looks there."! !
-
-!Object methodsFor: '*StreamDeck' stamp: 'CAP 11/Dec/2026, 5:29:29 pm (UTC)'!
-sendToStreamDeckAs: aSymbol
-
-	StreamDeckServer at: aSymbol put: self! !
 
 !Morph methodsFor: '*StreamDeck' stamp: 'CAP 11/Dec/2026, 8:23:04 pm (UTC)'!
 drawOnStreamDeckKey: aStreamDeckKeyDisplay
