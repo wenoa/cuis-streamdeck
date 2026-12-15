@@ -152,12 +152,12 @@ initialize
 
 	picture := StreamDeckNoKeyPicture new! !
 
-!StreamDeckKeyDisplay methodsFor: 'drawing' stamp: 'CAP 11/Dec/2026, 8:23:04 pm (UTC)'!
-showDrawingOf: anExtent drawnAt: aDrawingClosure
+!StreamDeckKeyDisplay methodsFor: 'drawing' stamp: 'CAP 15/Dec/2026, 12:00:00 pm (UTC)'!
+showDrawing: aDrawingClosure
 
-	"The drawing is made at the extent that fills the key in its longest side, keeping its proportions, and centered on the key."
+	"The key gives its extent to the drawing, and centers on itself the drawing it gets back, which may be smaller."
 
-	picture := StreamDeckKeyPicture showing: (self centered: (aDrawingClosure value: (self extentFitting: anExtent)))! !
+	picture := StreamDeckKeyPicture showing: (self centered: (aDrawingClosure value: self extent))! !
 
 !StreamDeckKeyDisplay methodsFor: 'accessing' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
 extent
@@ -180,13 +180,6 @@ centered: aForm
 		to: self extent - aForm extent // 2
 		rule: Form over.
 	^centeredForm! !
-
-!StreamDeckKeyDisplay methodsFor: 'private' stamp: 'CAP 11/Dec/2026, 7:24:57 pm (UTC)'!
-extentFitting: anExtent
-
-	"The extent of a drawing of anExtent scaled to fill the key in its longest side, keeping its proportions."
-
-	^anExtent * (self extent x / anExtent x min: self extent y / anExtent y)! !
 
 !StreamDeckKeyPicture methodsFor: 'initialization' stamp: 'CAP 10/Dec/2026, 1:58:33 am (UTC)'!
 initializeShowing: aForm
@@ -592,12 +585,20 @@ drawOnStreamDeckKey: aStreamDeckKeyDisplay
 
 	"An object draws nothing on a Stream Deck key unless it says how it looks there."! !
 
-!Morph methodsFor: '*StreamDeck' stamp: 'CAP 11/Dec/2026, 8:23:04 pm (UTC)'!
+!Morph methodsFor: '*StreamDeck' stamp: 'CAP 15/Dec/2026, 12:00:00 pm (UTC)'!
 drawOnStreamDeckKey: aStreamDeckKeyDisplay
 
-	aStreamDeckKeyDisplay
-		showDrawingOf: self findFullBoundsInOwner extent
-		drawnAt: [ :anExtent | self imageFormVG: anExtent depth: 32 ]! !
+	aStreamDeckKeyDisplay showDrawing: [ :anExtent | self imageFormVG: (self extentFittingOnStreamDeckKey: anExtent) depth: 32 ]! !
+
+!Morph methodsFor: '*StreamDeck' stamp: 'CAP 15/Dec/2026, 12:00:00 pm (UTC)'!
+extentFittingOnStreamDeckKey: anExtent
+
+	"The extent of the morph scaled to fill anExtent in its longest side, keeping its proportions."
+
+	| ownExtent |
+
+	ownExtent := self findFullBoundsInOwner extent.
+	^ownExtent * (anExtent x / ownExtent x min: anExtent y / ownExtent y)! !
 
 !FileEntry methodsFor: '*StreamDeck' stamp: 'CAP 12/Oct/2026, 12:11:11 am (UTC)'!
 beReadableOnlyByOwner

@@ -45,6 +45,16 @@ Object subclass: #StreamDeckObjectThatDividesByZeroWhileDrawingItself
 StreamDeckObjectThatDividesByZeroWhileDrawingItself class
 	instanceVariableNames: ''!
 
+!classDefinition: #StreamDeckSquareIconWithBlueFrame category: #StreamDeckFakes!
+Object subclass: #StreamDeckSquareIconWithBlueFrame
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'StreamDeckFakes'!
+!classDefinition: 'StreamDeckSquareIconWithBlueFrame class' category: #StreamDeckFakes!
+StreamDeckSquareIconWithBlueFrame class
+	instanceVariableNames: ''!
+
 !classDefinition: #StreamDeckOfflineConnection category: #StreamDeckFakes!
 Object subclass: #StreamDeckOfflineConnection
 	instanceVariableNames: ''
@@ -279,6 +289,23 @@ drawOnStreamDeckKey: aStreamDeckKeyDisplay
 	"Like an object with a bug in how it draws itself on a key."
 
 	1 / 0! !
+
+!StreamDeckSquareIconWithBlueFrame methodsFor: 'drawing' stamp: 'CAP 15/Dec/2026, 12:00:00 pm (UTC)'!
+drawOnStreamDeckKey: aStreamDeckKeyDisplay
+
+	"Like the icon of a tool: a red square with a blue frame one pixel wide on its edges, drawn at whatever extent it is given."
+
+	aStreamDeckKeyDisplay showDrawing: [ :anExtent | self drawingAt: anExtent ]! !
+
+!StreamDeckSquareIconWithBlueFrame methodsFor: 'drawing' stamp: 'CAP 15/Dec/2026, 12:00:00 pm (UTC)'!
+drawingAt: anExtent
+
+	| drawing |
+
+	drawing := Form extent: anExtent depth: 32.
+	drawing fillColor: Color blue.
+	drawing fill: (drawing boundingBox insetBy: 1) fillColor: Color red.
+	^drawing! !
 
 !StreamDeckOfflineConnection methodsFor: 'reading' stamp: 'CAP 9/Dec/2026, 8:49:32 pm (UTC)'!
 read: aBody

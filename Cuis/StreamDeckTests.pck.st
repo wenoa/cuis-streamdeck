@@ -212,8 +212,22 @@ testAKeyWhoseObjectFailsToBeEvaluatedIsDrawnAsTheObjectTheDebuggerProceedsWith
 	self assert: response code equals: 200.
 	self assert: ((self pictureIn: response content) colorAt: 72@72) equals: Color red! !
 
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 15/Dec/2026, 12:00:00 pm (UTC)'!
+testARegisteredSquareIconDrawnAtTheExtentTheKeyGivesItFillsTheWholeKeyWithItsBlueFrameOnTheEdgesOfTheKey
+
+	"The icon is a red square with a blue frame one pixel wide on its edges. Drawn at the 144 by 144 of the key, its frame falls on 0@0 and 143@143; drawn at any other extent, those pixels would be red or transparent."
+
+	| drawing |
+
+	StreamDeckSquareIconWithBlueFrame new sendToStreamDeckAs: #icon.
+
+	drawing := self pictureIn: (self responseToDisplaying: 'icon') content.
+
+	self assert: (drawing colorAt: 0@0) equals: Color blue.
+	self assert: (drawing colorAt: 143@143) equals: Color blue! !
+
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
-testARegisteredMorphMuchWiderThanTheKeyIsDrawnReducedToFitWholeWithItsBlueBottomRightCornerOnTheKey
+testARegisteredMorphWiderThanTallIsDrawnReducedProportionallyToFitTheKeyWholeAndCenteredWithItsBlueBottomRightCornerOnTheKey
 
 	"The 1200 by 600 box, more than four times as wide as the key, its blue corner beyond that, is drawn 144 by 72, vertically centered from row 36, so its blue 100 by 100 corner falls between 132@96 and 144@108."
 
@@ -230,6 +244,25 @@ testARegisteredMorphMuchWiderThanTheKeyIsDrawnReducedToFitWholeWithItsBlueBottom
 	drawing := self pictureIn: (self responseToDisplaying: 'box') content.
 
 	self assert: (drawing colorAt: 138@102) equals: Color blue! !
+
+!StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 15/Dec/2026, 12:00:00 pm (UTC)'!
+testARegisteredMorphTallerThanWideIsDrawnReducedProportionallyToFitTheKeyWholeAndCenteredWithItsBlueBottomRightCornerOnTheKey
+
+	"The 600 by 1200 box is drawn 72 by 144, horizontally centered from column 36, so its blue 100 by 100 bottom right corner falls between 96@132 and 108@144."
+
+	| box corner drawing |
+
+	box := BorderedBoxMorph new.
+	box morphExtent: 600@1200; color: Color red; borderWidth: 0.
+	corner := BorderedBoxMorph new.
+	corner morphExtent: 100@100; color: Color blue; borderWidth: 0.
+	box addMorph: corner.
+	corner morphPosition: 500@1100.
+	box sendToStreamDeckAs: #box.
+
+	drawing := self pictureIn: (self responseToDisplaying: 'box') content.
+
+	self assert: (drawing colorAt: 102@138) equals: Color blue! !
 
 !StreamDeckServerTest methodsFor: 'tests' stamp: 'CAP 11/Dec/2026, 8:58:10 pm (UTC)'!
 testAnObjectThatIsNotAMorphIsAnsweredWithoutADrawing
