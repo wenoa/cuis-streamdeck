@@ -3,6 +3,7 @@ name: 🧪 Continuous Integration
 on:
   push:
   pull_request:
+  workflow_call:
 
 defaults:
   run:
@@ -55,63 +56,3 @@ jobs:
 
       - name: 🧪 Run tests
         run: Dev/RunCuisOnLinux.sh -vm-display-null Dev/CuisImage/Cuis*.image -s RunTests.st
-
-  release:
-    name: 🚀 Release
-    runs-on: ubuntu-26.04
-    needs: [streamdeck-test, cuis-test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: write
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: fregante/setup-git-user@v2
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: StreamDeck/.node-version
-
-      - name: 🏷️ Set up git-mkver
-        uses: cperezabo/setup-git-mkver@v1.2.0
-        with:
-          version: 1.3.0
-
-      - name: 📝 Update version in files
-        run: git mkver patch
-
-      - name: 📦 Update package-lock.json
-        working-directory: StreamDeck
-        run: npm install
-
-      - name: 🔢 Get version
-        id: version
-        run: |
-          echo "version=$(git mkver next)" | tee -a $GITHUB_OUTPUT
-
-      - name: 💾 Commit version changes
-        run: |
-          git add -A
-          git commit -m "chore: version update"
-          git mkver tag
-          git push && git push --tags
-
-      - name: 📦 Final build
-        working-directory: StreamDeck
-        run: |
-          npm run build
-          npm run pack
-
-      - name: 🚀 Create GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ steps.version.outputs.version }}
-          name: ${{ steps.version.outputs.version }}
-          files: StreamDeck/studio.wenoa.cuis.streamDeckPlugin
-          draft: false
-          prerelease: false
