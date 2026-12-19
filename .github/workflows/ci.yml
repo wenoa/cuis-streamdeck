@@ -52,8 +52,11 @@ jobs:
       - name: 📥 Set up Cuis
         uses: Cuis-Smalltalk/setup-cuis@v1
 
-      - name: 📥 Clone the packages Cuis lacks
-        run: git clone --depth 1 https://github.com/Cuis-Smalltalk/OSProcess.git
+      - name: 📥 Check out OSProcess
+        uses: actions/checkout@v7
+        with:
+          repository: Cuis-Smalltalk/OSProcess
+          path: Cuis/OSProcess
 
       - name: 🧪 Run tests
         run: cuis -s RunTests.st
